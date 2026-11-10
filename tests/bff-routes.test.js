@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { NextResponse } from "next/server";
 
 // The BFF routes call the backend through `apiFetch` and read the session
 // cookie through `getSessionToken`. Both are mocked so the tests assert the
@@ -7,6 +6,11 @@ import { NextResponse } from "next/server";
 // without needing a running backend or a real cookie jar.
 const apiFetch = vi.fn();
 const getSessionToken = vi.fn();
+const getActiveCompanyId = vi.fn();
+const isDemoModeEnabled = vi.fn();
+const setActiveCompanyId = vi.fn();
+const setDemoModeEnabled = vi.fn();
+const clearCompanyContext = vi.fn();
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal();
@@ -21,20 +25,36 @@ vi.mock("@/lib/session", async (importOriginal) => {
   return {
     ...actual,
     getSessionToken: (...args) => getSessionToken(...args),
+    getActiveCompanyId: (...args) => getActiveCompanyId(...args),
+    isDemoModeEnabled: (...args) => isDemoModeEnabled(...args),
+    setActiveCompanyId: (...args) => setActiveCompanyId(...args),
+    setDemoModeEnabled: (...args) => setDemoModeEnabled(...args),
+    clearCompanyContext: (...args) => clearCompanyContext(...args),
   };
 });
 
 const { GET: getCarriers } = await import("@/app/api/carriers/route");
+const { GET: getCarrier } = await import("@/app/api/carriers/[id]/route");
+const { GET: getCarrierVet } = await import("@/app/api/carriers/[id]/vet/route");
+const { PATCH: verifyCarrierPolicy } = await import("@/app/api/carriers/[id]/policies/[policyId]/verify/route");
+const { GET: getActiveCompany, POST: setActiveCompany, DELETE: clearActiveCompany } = await import("@/app/api/companies/active/route");
 const { GET: getLoads } = await import("@/app/api/loads/route");
 const { GET: getSession } = await import("@/app/api/auth/me/route");
 
-const request = (url) => new Request(url);
+const request = (url, init) => new Request(url, init);
 
 describe("BFF GET /api/carriers", () => {
   beforeEach(() => {
     apiFetch.mockReset();
     getSessionToken.mockReset();
-    getSessionToken.mockResolvedValue(null);
+    getActiveCompanyId.mockReset();
+    isDemoModeEnabled.mockReset();
+    setActiveCompanyId.mockReset();
+    setDemoModeEnabled.mockReset();
+    clearCompanyContext.mockReset();
+    getSessionToken.mockResolvedValue("token-abc");
+    getActiveCompanyId.mockResolvedValue("a".repeat(24));
+    isDemoModeEnabled.mockResolvedValue(false);
   });
 
   it("returns the carrier list with a 200", async () => {
@@ -61,11 +81,13 @@ describe("BFF GET /api/carriers", () => {
   it("forwards the query and status filters to the backend", async () => {
     apiFetch.mockResolvedValue({ success: true, count: 0, carriers: [] });
 
-    await getCarriers(request("http://localhost:3000/api/carriers?query=swift&status=pass"));
+    await getCarriers(request("http://localhost:3000/api/carriers?query=swift&status=pass", {
+      headers: { "X-Company-Id": "b".repeat(24) },
+    }));
 
     expect(apiFetch).toHaveBeenCalledWith(
       "/api/carriers?query=swift&status=pass",
-      expect.objectContaining({ token: null })
+      expect.objectContaining({ token: "token-abc", companyId: "a".repeat(24) })
     );
   });
 
@@ -89,6 +111,35 @@ describe("BFF GET /api/carriers", () => {
     );
   });
 
+  it("rejects missing active company instead of falling back to production or demo data", async () => {
+    getActiveCompanyId.mockResolvedValue(null);
+    getSessionToken.mockResolvedValue("token-abc");
+    apiFetch.mockResolvedValue({ success: true, carriers: [] });
+
+    const response = await getCarriers(request("http://localhost:3000/api/carriers"));
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.code).toBe("ACTIVE_COMPANY_REQUIRED");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("forwards demo mode separately from company context", async () => {
+    getActiveCompanyId.mockResolvedValue(null);
+    getSessionToken.mockResolvedValue(null);
+    isDemoModeEnabled.mockResolvedValue(true);
+    apiFetch.mockResolvedValue({ success: true, carriers: [] });
+
+    await getCarriers(request("http://localhost:3000/api/carriers"));
+
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers", {
+      token: null,
+      companyId: null,
+      demoMode: true,
+      init: undefined,
+    });
+  });
+
   it("maps a backend error onto the same status code", async () => {
     const { ApiError } = await import("@/lib/api");
     apiFetch.mockRejectedValue(new ApiError("Backend exploded", { status: 503 }));
@@ -109,6 +160,164 @@ describe("BFF GET /api/carriers", () => {
     expect(response.status).toBe(500);
     const body = await response.json();
     expect(body.success).toBe(false);
+  });
+});
+
+describe("BFF carrier detail, vetting, and policy verification", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    getSessionToken.mockReset();
+    getActiveCompanyId.mockReset();
+    isDemoModeEnabled.mockReset();
+    getSessionToken.mockResolvedValue("token-abc");
+    getActiveCompanyId.mockResolvedValue("a".repeat(24));
+    isDemoModeEnabled.mockResolvedValue(false);
+  });
+
+  it("forwards carrier detail with the active company from the server cookie", async () => {
+    apiFetch.mockResolvedValue({ success: true, carrier: { _id: "c1" } });
+    const response = await getCarrier(request("http://localhost:3000/api/carriers/c1"), {
+      params: Promise.resolve({ id: "c1" }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers/c1", expect.objectContaining({
+      token: "token-abc",
+      companyId: "a".repeat(24),
+    }));
+  });
+
+  it("denies carrier detail when no active company or demo context is selected", async () => {
+    getActiveCompanyId.mockResolvedValue(null);
+    apiFetch.mockResolvedValue({ success: true, carrier: {} });
+    const response = await getCarrier(request("http://localhost:3000/api/carriers/c1"), {
+      params: Promise.resolve({ id: "c1" }),
+    });
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.code).toBe("ACTIVE_COMPANY_REQUIRED");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("forwards vetting using the same verified company context", async () => {
+    apiFetch.mockResolvedValue({ success: true, evaluation: {} });
+    await getCarrierVet(request("http://localhost:3000/api/carriers/c1/vet"), {
+      params: Promise.resolve({ id: "c1" }),
+    });
+
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers/c1/vet", expect.objectContaining({
+      companyId: "a".repeat(24),
+    }));
+  });
+
+  it("forwards policy verification with server-held auth and company context", async () => {
+    apiFetch.mockResolvedValue({ success: true, policy: {} });
+    await verifyCarrierPolicy(new Request("http://localhost:3000/api/carriers/c1/policies/p1/verify", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "VERIFIED" }),
+    }), { params: Promise.resolve({ id: "c1", policyId: "p1" }) });
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/carriers/c1/policies/p1/verify",
+      expect.objectContaining({
+        token: "token-abc",
+        companyId: "a".repeat(24),
+        init: { method: "PATCH", body: JSON.stringify({ status: "VERIFIED" }) },
+      })
+    );
+  });
+
+  it("denies policy verification when active context is missing", async () => {
+    getActiveCompanyId.mockResolvedValue(null);
+    const response = await verifyCarrierPolicy(new Request("http://localhost:3000/api/carriers/c1/policies/p1/verify", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "VERIFIED" }),
+    }), { params: Promise.resolve({ id: "c1", policyId: "p1" }) });
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.code).toBe("ACTIVE_COMPANY_REQUIRED");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("BFF active company selection", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    getSessionToken.mockReset();
+    setActiveCompanyId.mockReset();
+    setDemoModeEnabled.mockReset();
+    clearCompanyContext.mockReset();
+    getSessionToken.mockResolvedValue("token-abc");
+  });
+
+  it("stores a company only after backend membership validation succeeds", async () => {
+    const companyId = "a".repeat(24);
+    apiFetch.mockResolvedValue({ success: true, carriers: [] });
+    const response = await setActiveCompany(new Request("http://localhost:3000/api/companies/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId }),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/carriers?status=__ACTIVE_COMPANY_MEMBERSHIP_CHECK__",
+      { token: "token-abc", companyId }
+    );
+    expect(setActiveCompanyId).toHaveBeenCalledWith(companyId);
+  });
+
+  it("does not store a company when backend membership validation fails", async () => {
+    const { ApiError } = await import("@/lib/api");
+    apiFetch.mockRejectedValue(new ApiError("Not a member", { status: 403, code: "NOT_A_MEMBER" }));
+    const response = await setActiveCompany(new Request("http://localhost:3000/api/companies/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId: "a".repeat(24) }),
+    }));
+
+    expect(response.status).toBe(403);
+    expect(setActiveCompanyId).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed company IDs without calling the backend", async () => {
+    const response = await setActiveCompany(new Request("http://localhost:3000/api/companies/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId: "not-an-id" }),
+    }));
+
+    expect(response.status).toBe(400);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("makes demo mode an explicit separate selection", async () => {
+    const response = await setActiveCompany(new Request("http://localhost:3000/api/companies/active", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ demoMode: true }),
+    }));
+
+    expect(response.status).toBe(200);
+    expect(setDemoModeEnabled).toHaveBeenCalledOnce();
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("reports the server-side active company selection", async () => {
+    getActiveCompanyId.mockResolvedValue("a".repeat(24));
+    isDemoModeEnabled.mockResolvedValue(false);
+    const response = await getActiveCompany();
+    expect(await response.json()).toEqual({ success: true, companyId: "a".repeat(24), demoMode: false });
+  });
+
+  it("clears company and demo selection", async () => {
+    const response = await clearActiveCompany();
+    expect(response.status).toBe(200);
+    expect(clearCompanyContext).toHaveBeenCalledOnce();
   });
 });
 

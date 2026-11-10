@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { Panel, PanelHeader, StatusBadge, DataTable } from "@/components/ui";
 import { EmptyState, TableSkeleton } from "@/components/states";
-import { listCarriers } from "@/lib/data";
+import { listCarriersServer } from "@/lib/data.server";
 import { Suspense } from "react";
 
 const HEADERS = [
@@ -25,7 +25,7 @@ export default async function CarriersPage() {
   let carriersError = null;
 
   try {
-    carriers = await listCarriers();
+    carriers = await listCarriersServer();
   } catch (error) {
     carriersError = error instanceof Error ? error.message : "Failed to load carriers";
     carriers = [];

@@ -14,13 +14,13 @@ export default async function CarrierDetailPage({ params }) {
   let carrier;
   try {
     carrier = await getCarrier(id);
-  } catch {
+  } catch (error) {
     return (
       <Panel>
-        <PanelHeader title="Carrier not found" />
+        <PanelHeader title="Carrier unavailable" />
         <ErrorState
-          title="Carrier not found"
-          description={`No carrier with ID ${id} exists in the brokerage.`}
+          title="Carrier data could not be loaded"
+          description={error?.message || "Select an active company or demo context and try again."}
         />
       </Panel>
     );

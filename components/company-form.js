@@ -58,18 +58,18 @@ export function CompanyForm({ initialValues, onSubmit }) {
       <div>
         <label className="block text-sm font-medium text-mist-400 mb-1">
           Slug (auto-generated if blank)
-          </label>
-          <input
-            value={form.slug || ""}
-            onChange={(e) => setForm({ ...form, slug: e.target.value })}
-            className={
-              "w-full rounded-panel border border-ink-700 bg-ink-900/80 py-2.5 pl-3 text-sm text-mist-300 focus:outline-none focus:border-brand-500"
-            }>
-          />
-          <small className="text-xs text-mist-500">
-            Used in the URL: /companies/<slug>
-          </small>
-        </div>
-      </form>
-    );
-  }
+        </label>
+        <input
+          value={form.slug || ""}
+          onChange={(e) => setForm({ ...form, slug: e.target.value })}
+          className={
+            "w-full rounded-panel border border-ink-700 bg-ink-900/80 py-2.5 pl-3 text-sm text-mist-300 focus:outline-none focus:border-brand-500"
+          }
+        />
+        <small className="text-xs text-mist-500">
+          Used in the URL: /companies/&lt;slug&gt;
+        </small>
+      </div>
+    </form>
+  );
+}

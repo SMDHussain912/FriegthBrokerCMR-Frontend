@@ -8,9 +8,10 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { clearSessionToken } from "@/lib/session";
+import { clearCompanyContext, clearSessionToken } from "@/lib/session";
 
 export async function logoutAction() {
   await clearSessionToken();
+  await clearCompanyContext();
   redirect("/");
 }

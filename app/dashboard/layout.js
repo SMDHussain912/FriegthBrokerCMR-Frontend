@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/data.server";
 import { logoutAction } from "@/app/actions/logout";
 import { DashboardNav, DashboardNavCompact } from "@/components/dashboard-nav";
+import { ActiveCompanySwitcher } from "@/components/active-company-switcher";
 
 export default async function DashboardLayout({ children }) {
   let user = null;
@@ -44,6 +45,7 @@ export default async function DashboardLayout({ children }) {
         </div>
 
         <div className="flex items-center gap-4">
+          <ActiveCompanySwitcher />
           <div className="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-ink-700 bg-ink-850/50 text-xs text-mist-300">
             <span className="font-medium text-mist-100">{user.name}</span>
             <span className="text-mist-500">·</span>

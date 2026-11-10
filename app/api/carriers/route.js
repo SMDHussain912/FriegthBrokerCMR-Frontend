@@ -11,13 +11,9 @@
  * later requires authentication for carrier lists.
  */
 
-import { NextResponse } from "next/server";
-import { apiFetch, ApiError } from "@/lib/api";
-import { getSessionToken } from "@/lib/session";
+import { forwardCarrierRequest } from "@/lib/carrier-bff";
 
 export async function GET(request) {
-  const token = await getSessionToken();
-
   // Forward only the filters the backend understands, so an unknown query
   // parameter cannot change the shape of the request the backend receives.
   const search = new URL(request.url).searchParams;
@@ -28,20 +24,5 @@ export async function GET(request) {
   if (status) params.set("status", status);
 
   const suffix = params.toString() ? `?${params.toString()}` : "";
-
-  try {
-    const result = await apiFetch(`/api/carriers${suffix}`, { token });
-    return NextResponse.json(result);
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return NextResponse.json(
-        { success: false, error: error.message, code: error.code },
-        { status: error.status }
-      );
-    }
-    return NextResponse.json(
-      { success: false, error: "Unexpected error while listing carriers." },
-      { status: 500 }
-    );
-  }
+  return forwardCarrierRequest(`/api/carriers${suffix}`);
 }

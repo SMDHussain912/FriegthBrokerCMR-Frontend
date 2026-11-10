@@ -1,14 +1,13 @@
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-session";
 import { Panel, PanelHeader } from "@/components/ui";
-import { useNavigate } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { listUserCompanies, createCompany, updateCompany } from "@/lib/data";
 import { CompanyForm } from "@/components/company-form";
 import { Button } from "@/components/ui";
 
  export default function CompaniesPage() {
-   const navigate = useNavigate();
+  const router = useRouter();
    const [companies, setCompanies] = useState([]);
    const [creating, setCreating] = useState(false);
    const [editing, setEditing] = useState(null);
@@ -24,7 +23,7 @@ import { Button } from "@/components/ui";
        await createCompany(data);
        setCreating(false);
        setCompanies(prev => prev.concat(data));
-       navigate("/dashboard");
+      router.push("/dashboard");
      } catch (error) {
        console.error(error);
        setCreating(false);
@@ -40,7 +39,7 @@ import { Button } from "@/components/ui";
      try {
        await updateCompany(id, data);
        setCompanies(prev => prev.map(c => c.id === id ? data : c));
-       navigate("/dashboard");
+      router.push("/dashboard");
      } catch (error) {
        console.error(error);
      };
@@ -104,6 +103,7 @@ import { Button } from "@/components/ui";
           />
         </Panel>
       )}
+      </div>
     </div>
   );
 }

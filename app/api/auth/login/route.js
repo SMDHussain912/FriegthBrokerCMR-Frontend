@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-import { setSessionToken } from "@/lib/session";
+import { clearCompanyContext, setSessionToken } from "@/lib/session";
 
 export async function POST(request) {
   let body;
@@ -38,6 +38,7 @@ export async function POST(request) {
       },
     });
 
+    await clearCompanyContext();
     await setSessionToken(result.token);
 
     return NextResponse.json({
