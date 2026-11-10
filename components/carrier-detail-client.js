@@ -1,10 +1,40 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Panel, PanelHeader, StatusBadge, Chip, DataPoint } from "@/components/ui";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { CarrierForm } from "@/components/carrier-form";
 
-export function CarrierDetailClient({ carrier, vetting, vettingError = null }) {
+export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingError = null, canManage = true }) {
+  const [carrier, setCarrier] = useState(initialCarrier);
+  const [editing, setEditing] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [archiveError, setArchiveError] = useState("");
+  const [archiving, setArchiving] = useState(false);
+  const router = useRouter();
+
+  const archive = async () => {
+    setArchiving(true);
+    setArchiveError("");
+    try {
+      const response = await fetch(`/api/carriers/${encodeURIComponent(carrier._id)}/archive`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: archiveReason.trim() }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Carrier could not be archived.");
+      router.push("/dashboard/carriers");
+      router.refresh();
+    } catch (error) {
+      setArchiveError(error.message || "Carrier could not be archived.");
+    } finally {
+      setArchiving(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -20,6 +50,37 @@ export function CarrierDetailClient({ carrier, vetting, vettingError = null }) {
           </Link>
         }
       />
+
+      {canManage && !carrier.isDemoData ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => setEditing(true)} className="rounded-md border border-ink-700 px-3 py-2 text-xs font-medium text-mist-200 hover:bg-ink-800">Edit carrier</button>
+          <button type="button" onClick={() => { setConfirmArchive(true); setArchiveError(""); }} className="rounded-md border border-fail-500/40 px-3 py-2 text-xs font-medium text-fail-300 hover:bg-fail-950/40">Archive</button>
+        </div>
+      ) : null}
+
+      {editing ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="edit-carrier-title" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-3 pt-8 sm:p-8">
+          <div className="w-full max-w-3xl">
+            <CarrierForm carrier={carrier} onCancel={() => setEditing(false)} onSaved={(updatedCarrier) => { setCarrier(updatedCarrier); setEditing(false); router.refresh(); }} />
+          </div>
+        </div>
+      ) : null}
+
+      {confirmArchive ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="archive-carrier-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-lg border border-ink-600 bg-ink-900 p-5 shadow-xl">
+            <h2 id="archive-carrier-title" className="text-base font-semibold text-mist-50">Archive {carrier.legalName}?</h2>
+            <p className="mt-2 text-sm text-mist-400">The carrier and its compliance history will be retained and removed from the active directory.</p>
+            <label htmlFor="archive-reason" className="mt-4 mb-1 block text-[11px] font-medium uppercase text-mist-500">Reason (optional)</label>
+            <textarea id="archive-reason" maxLength={500} value={archiveReason} onChange={(event) => setArchiveReason(event.target.value)} rows={3} className="w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm text-mist-100 focus:border-brand-500 focus:outline-none" />
+            {archiveError ? <p role="alert" className="mt-3 text-sm text-fail-300">{archiveError}</p> : null}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" disabled={archiving} onClick={() => setConfirmArchive(false)} className="rounded-md border border-ink-700 px-3 py-2 text-sm text-mist-300">Cancel</button>
+              <button type="button" disabled={archiving} onClick={archive} className="rounded-md bg-fail-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{archiving ? "Archiving..." : "Archive carrier"}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <Panel>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 px-5 py-4">

@@ -7,6 +7,7 @@ import { getCarrier, getCarrierVetting } from "@/lib/data.server";
 import { ErrorState } from "@/components/states";
 import { Panel, PanelHeader } from "@/components/ui";
 import { CarrierDetailClient } from "@/components/carrier-detail-client";
+import { getCarrierCapabilities } from "@/lib/data.server";
 
 export default async function CarrierDetailPage({ params }) {
   const { id } = await params;
@@ -51,11 +52,19 @@ export default async function CarrierDetailPage({ params }) {
       "Vetting evaluation could not be loaded. The carrier dossier below is still current.";
   }
 
+  let capabilities = { canManage: false };
+  try {
+    capabilities = await getCarrierCapabilities();
+  } catch {
+    capabilities = { canManage: false };
+  }
+
   return (
     <CarrierDetailClient
       carrier={carrier}
       vetting={vetting}
       vettingError={vettingError}
+      canManage={capabilities.canManage}
     />
   );
 }

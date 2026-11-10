@@ -12,11 +12,44 @@ import {
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
 export async function GET() {
-  return NextResponse.json({
-    success: true,
-    companyId: await getActiveCompanyId(),
-    demoMode: await isDemoModeEnabled(),
-  });
+  const [companyId, demoMode, token] = await Promise.all([
+    getActiveCompanyId(),
+    isDemoModeEnabled(),
+    getSessionToken(),
+  ]);
+  if (!companyId && !demoMode) {
+    return NextResponse.json({
+      success: true,
+      companyId: null,
+      demoMode: false,
+      capabilities: { canCreate: false, canManage: false },
+    });
+  }
+
+  try {
+    const result = await apiFetch("/api/carriers/context", {
+      token,
+      companyId,
+      demoMode,
+    });
+    return NextResponse.json({
+      success: true,
+      companyId,
+      demoMode,
+      capabilities: result.capabilities,
+    });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { success: false, error: error.message, code: error.code },
+        { status: error.status }
+      );
+    }
+    return NextResponse.json(
+      { success: false, error: "Could not validate active company context." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request) {

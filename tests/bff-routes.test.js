@@ -388,8 +388,19 @@ describe("BFF active company selection", () => {
   it("reports the server-side active company selection", async () => {
     getActiveCompanyId.mockResolvedValue("a".repeat(24));
     isDemoModeEnabled.mockResolvedValue(false);
+    apiFetch.mockResolvedValue({ capabilities: { canCreate: false, canManage: false } });
     const response = await getActiveCompany();
-    expect(await response.json()).toEqual({ success: true, companyId: "a".repeat(24), demoMode: false });
+    expect(await response.json()).toEqual({
+      success: true,
+      companyId: "a".repeat(24),
+      demoMode: false,
+      capabilities: { canCreate: false, canManage: false },
+    });
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers/context", {
+      token: "token-abc",
+      companyId: "a".repeat(24),
+      demoMode: false,
+    });
   });
 
   it("clears company and demo selection", async () => {

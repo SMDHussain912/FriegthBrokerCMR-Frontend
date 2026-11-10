@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function ActiveCompanySwitcher() {
+  const router = useRouter();
   const [companyId, setCompanyId] = useState("");
   const [demoMode, setDemoMode] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export function ActiveCompanySwitcher() {
       if (!response.ok) throw new Error(result.error || "Could not update active company.");
       setCompanyId(result.companyId || "");
       setDemoMode(Boolean(result.demoMode));
-      window.location.reload();
+      router.refresh();
     } catch (error) {
       setMessage(error.message);
     } finally {
