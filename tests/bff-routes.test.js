@@ -33,8 +33,10 @@ vi.mock("@/lib/session", async (importOriginal) => {
   };
 });
 
-const { GET: getCarriers } = await import("@/app/api/carriers/route");
+const { GET: getCarriers, POST: createCarrier } = await import("@/app/api/carriers/route");
 const { GET: getCarrier } = await import("@/app/api/carriers/[id]/route");
+const { PATCH: updateCarrier } = await import("@/app/api/carriers/[id]/route");
+const { PATCH: archiveCarrier } = await import("@/app/api/carriers/[id]/archive/route");
 const { GET: getCarrierVet } = await import("@/app/api/carriers/[id]/vet/route");
 const { PATCH: verifyCarrierPolicy } = await import("@/app/api/carriers/[id]/policies/[policyId]/verify/route");
 const { GET: getActiveCompany, POST: setActiveCompany, DELETE: clearActiveCompany } = await import("@/app/api/companies/active/route");
@@ -89,6 +91,54 @@ describe("BFF GET /api/carriers", () => {
       "/api/carriers?query=swift&status=pass",
       expect.objectContaining({ token: "token-abc", companyId: "a".repeat(24) })
     );
+  });
+
+  it("forwards supported filters, pagination, and sort options", async () => {
+    apiFetch.mockResolvedValue({ success: true, carriers: [] });
+    await getCarriers(request("http://localhost:3000/api/carriers?authorityStatus=ACTIVE&overallStatus=PASS&safetyRating=SATISFACTORY&page=2&limit=10&sortBy=createdAt&sortOrder=desc"));
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/carriers?authorityStatus=ACTIVE&overallStatus=PASS&safetyRating=SATISFACTORY&page=2&limit=10&sortBy=createdAt&sortOrder=desc",
+      expect.objectContaining({ companyId: "a".repeat(24) })
+    );
+  });
+
+  it("creates a carrier through the backend with active company context", async () => {
+    apiFetch.mockResolvedValue({ success: true, carrier: { _id: "c1" } });
+    const body = { dotNumber: "123", mcNumber: "MC-123", legalName: "New" };
+    const response = await createCarrier(new Request("http://localhost:3000/api/carriers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }));
+    expect(response.status).toBe(201);
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers", expect.objectContaining({
+      token: "token-abc",
+      companyId: "a".repeat(24),
+      init: { method: "POST", body: JSON.stringify(body) },
+    }));
+  });
+
+  it("rejects carrier creation when active company context is missing", async () => {
+    getActiveCompanyId.mockResolvedValue(null);
+    const response = await createCarrier(new Request("http://localhost:3000/api/carriers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dotNumber: "123", mcNumber: "MC-123", legalName: "New" }),
+    }));
+    const body = await response.json();
+    expect(response.status).toBe(403);
+    expect(body.code).toBe("ACTIVE_COMPANY_REQUIRED");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed create bodies without forwarding", async () => {
+    const response = await createCarrier(new Request("http://localhost:3000/api/carriers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "not-json",
+    }));
+    expect(response.status).toBe(400);
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   it("drops query parameters the backend does not understand", async () => {
@@ -187,6 +237,34 @@ describe("BFF carrier detail, vetting, and policy verification", () => {
     }));
   });
 
+  it("forwards an update with server-held context", async () => {
+    apiFetch.mockResolvedValue({ success: true, carrier: { _id: "c1" } });
+    const body = { legalName: "Updated" };
+    await updateCarrier(new Request("http://localhost:3000/api/carriers/c1", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }), { params: Promise.resolve({ id: "c1" }) });
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers/c1", expect.objectContaining({
+      companyId: "a".repeat(24),
+      init: { method: "PATCH", body: JSON.stringify(body) },
+    }));
+  });
+
+  it("forwards archive requests to the archive endpoint", async () => {
+    apiFetch.mockResolvedValue({ success: true, carrier: { isArchived: true } });
+    const body = { reason: "Duplicate" };
+    await archiveCarrier(new Request("http://localhost:3000/api/carriers/c1/archive", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }), { params: Promise.resolve({ id: "c1" }) });
+    expect(apiFetch).toHaveBeenCalledWith("/api/carriers/c1/archive", expect.objectContaining({
+      companyId: "a".repeat(24),
+      init: { method: "PATCH", body: JSON.stringify(body) },
+    }));
+  });
+
   it("denies carrier detail when no active company or demo context is selected", async () => {
     getActiveCompanyId.mockResolvedValue(null);
     apiFetch.mockResolvedValue({ success: true, carrier: {} });
@@ -265,7 +343,7 @@ describe("BFF active company selection", () => {
 
     expect(response.status).toBe(200);
     expect(apiFetch).toHaveBeenCalledWith(
-      "/api/carriers?status=__ACTIVE_COMPANY_MEMBERSHIP_CHECK__",
+      "/api/carriers?limit=1",
       { token: "token-abc", companyId }
     );
     expect(setActiveCompanyId).toHaveBeenCalledWith(companyId);

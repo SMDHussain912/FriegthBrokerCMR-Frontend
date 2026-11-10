@@ -12,17 +12,34 @@
  */
 
 import { forwardCarrierRequest } from "@/lib/carrier-bff";
+import { NextResponse } from "next/server";
 
 export async function GET(request) {
   // Forward only the filters the backend understands, so an unknown query
   // parameter cannot change the shape of the request the backend receives.
   const search = new URL(request.url).searchParams;
   const params = new URLSearchParams();
-  const query = search.get("query");
-  const status = search.get("status");
-  if (query) params.set("query", query);
-  if (status) params.set("status", status);
+  for (const key of ["query", "status", "authorityStatus", "overallStatus", "safetyRating", "page", "limit", "sortBy", "sortOrder"]) {
+    const value = search.get(key);
+    if (value) params.set(key, value);
+  }
 
   const suffix = params.toString() ? `?${params.toString()}` : "";
   return forwardCarrierRequest(`/api/carriers${suffix}`);
+}
+
+export async function POST(request) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid request body.", code: "INVALID_BODY" },
+      { status: 400 }
+    );
+  }
+  return forwardCarrierRequest("/api/carriers", {
+    method: "POST",
+    body: JSON.stringify(body),
+  }, 201);
 }

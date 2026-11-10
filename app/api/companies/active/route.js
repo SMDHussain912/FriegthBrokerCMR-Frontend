@@ -52,9 +52,9 @@ export async function POST(request) {
   }
 
   try {
-    // The impossible status value returns no carrier rows while the backend
-    // verifies active membership for this exact company ID.
-    await apiFetch("/api/carriers?status=__ACTIVE_COMPANY_MEMBERSHIP_CHECK__", {
+    // A one-row limit keeps the membership check small; the backend verifies
+    // this exact company ID before returning any carrier data.
+    await apiFetch("/api/carriers?limit=1", {
       token,
       companyId,
     });
