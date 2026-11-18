@@ -7,7 +7,10 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: "◈" },
   { href: "/dashboard/loads", label: "Loads", icon: "↦" },
   { href: "/dashboard/loads/create", label: "Create Load", icon: "▧" },
+  { href: "/dashboard/tms", label: "Operations", icon: "⇄" },
+  { href: "/dashboard/crm", label: "CRM", icon: "◇" },
   { href: "/dashboard/carriers", label: "Carriers", icon: "⌂" },
+  { href: "/dashboard/companies", label: "Companies", icon: "▣" },
 ];
 
 /**

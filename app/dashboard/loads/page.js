@@ -6,12 +6,31 @@
  */
 
 import Link from "next/link";
-import { Panel, PanelHeader, LoadStatusBadge, Chip, DataTable } from "@/components/ui";
+import { Panel, PanelHeader, LoadStatusBadge, Chip, DataTable, Button } from "@/components/ui";
 import { EmptyState, TableSkeleton } from "@/components/states";
-import { listLoads } from "@/lib/data";
+import { listLoadsPage } from "@/lib/data";
 import { getSessionToken } from "@/lib/session";
 import { formatCurrency, formatEquipment, formatRoute } from "@/lib/format";
 import { Suspense } from "react";
+
+const PAGE_SIZE = 25;
+
+const STATUS_OPTIONS = [
+  { value: "", label: "All statuses" },
+  { value: "POSTED", label: "Posted" },
+  { value: "ASSIGNED", label: "Assigned" },
+  { value: "IN_TRANSIT", label: "In transit" },
+  { value: "DELIVERED", label: "Delivered" },
+  { value: "CANCELLED", label: "Cancelled" },
+];
+
+function buildHref({ page, status }) {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return `/dashboard/loads${query ? `?${query}` : ""}`;
+}
 
 const HEADERS = [
   { label: "Load #" },
@@ -23,13 +42,20 @@ const HEADERS = [
   { label: "Value", align: "right" },
 ];
 
-export default async function LoadsPage() {
+export default async function LoadsPage({ searchParams }) {
+  const { page: pageParam, status: statusParam } = await searchParams;
+  const page = Math.max(Number(pageParam) || 1, 1);
+  const status = typeof statusParam === "string" ? statusParam.toUpperCase() : "";
+
   let loads = [];
+  let pagination = null;
   let loadsError = null;
 
   try {
     const token = await getSessionToken();
-    loads = await listLoads({}, { token });
+    const result = await listLoadsPage({ page, limit: PAGE_SIZE, status: status || undefined }, { token });
+    loads = result.loads;
+    pagination = result.pagination;
   } catch (error) {
     loadsError = error instanceof Error ? error.message : "Failed to load loads";
     loads = [];
@@ -60,8 +86,32 @@ export default async function LoadsPage() {
     <div className="space-y-6">
       <PanelHeader
         title="Loads"
-        description={`${loads.length} load${loads.length !== 1 ? "s" : ""} in the brokerage`}
+        description={
+          pagination
+            ? `${pagination.total} load${pagination.total === 1 ? "" : "s"} · page ${pagination.page} of ${pagination.totalPages}`
+            : `${loads.length} load${loads.length === 1 ? "" : "s"} in the brokerage`
+        }
       />
+
+      <form action="/dashboard/loads" method="get" className="flex flex-wrap items-end gap-3">
+        <label className="text-xs text-mist-400">
+          <span className="mb-1 block text-[10px] uppercase tracking-wide">Status</span>
+          <select
+            name="status"
+            defaultValue={status}
+            className="rounded-md border border-ink-700 bg-ink-900 px-3 py-2 text-xs text-mist-100"
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" size="sm" variant="secondary">
+          Filter
+        </Button>
+      </form>
       <Suspense fallback={<TableSkeleton rows={5} columns={7} />}>
         <DataTable
           caption="Loads in the brokerage, with status, assigned carrier and declared cargo value."
@@ -102,6 +152,34 @@ export default async function LoadsPage() {
           ))}
         </DataTable>
       </Suspense>
+
+      {pagination && pagination.totalPages > 1 ? (
+        <nav aria-label="Load pagination" className="flex items-center justify-between">
+          {pagination.page > 1 ? (
+            <Link
+              href={buildHref({ page: pagination.page - 1, status })}
+              className="rounded-md border border-ink-700 px-3 py-1.5 text-xs text-mist-200 hover:bg-ink-850"
+            >
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-[11px] text-mist-500">
+            Page {pagination.page} of {pagination.totalPages}
+          </span>
+          {pagination.page < pagination.totalPages ? (
+            <Link
+              href={buildHref({ page: pagination.page + 1, status })}
+              className="rounded-md border border-ink-700 px-3 py-1.5 text-xs text-mist-200 hover:bg-ink-850"
+            >
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      ) : null}
     </div>
   );
 }

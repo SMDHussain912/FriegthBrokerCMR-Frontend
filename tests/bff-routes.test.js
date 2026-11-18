@@ -531,3 +531,155 @@ describe("BFF GET /api/auth/me", () => {
     );
   });
 });
+
+const { GET: listCompanies, POST: createCompany } = await import("@/app/api/companies/route");
+const { GET: getCompany, PATCH: patchCompany } = await import("@/app/api/companies/[companyId]/route");
+const { GET: listMembers, POST: addMember } = await import("@/app/api/companies/[companyId]/members/route");
+const { PATCH: updateMember, DELETE: removeMember } = await import("@/app/api/companies/[companyId]/members/[membershipId]/route");
+const { GET: listInvitations, POST: createInvitation } = await import("@/app/api/companies/[companyId]/invitations/route");
+const { POST: revokeInvitation } = await import("@/app/api/companies/[companyId]/invitations/[invitationId]/revoke/route");
+const { GET: listAuditEvents } = await import("@/app/api/companies/[companyId]/audit-events/route");
+const { POST: acceptInvitation } = await import("@/app/api/companies/invitations/accept/route");
+
+const companyId = "a".repeat(24);
+const otherCompanyId = "b".repeat(24);
+
+describe("BFF company, member, invitation, and audit routes", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    getSessionToken.mockReset();
+    getActiveCompanyId.mockReset();
+    isDemoModeEnabled.mockReset();
+    getSessionToken.mockResolvedValue("token-abc");
+    getActiveCompanyId.mockResolvedValue(companyId);
+    isDemoModeEnabled.mockResolvedValue(false);
+  });
+
+  it("lists companies for authenticated user", async () => {
+    apiFetch.mockResolvedValue({ success: true, companies: [{ id: companyId, name: "Co" }] });
+    const res = await listCompanies();
+    expect(res.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith("/api/companies", { token: "token-abc" });
+  });
+
+  it("rejects company list without session", async () => {
+    getSessionToken.mockResolvedValue(null);
+    const res = await listCompanies();
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe("AUTH_REQUIRED");
+  });
+
+  it("creates a company via BFF", async () => {
+    apiFetch.mockResolvedValue({ success: true, company: { id: companyId } });
+    const res = await createCompany(new Request("http://localhost:3000/api/companies", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Acme", type: "brokerage" })
+    }));
+    expect(res.status).toBe(201);
+    expect(apiFetch).toHaveBeenCalledWith("/api/companies", {
+      token: "token-abc",
+      init: { method: "POST", body: JSON.stringify({ name: "Acme", type: "brokerage" }) },
+    });
+  });
+
+  it("enforces active company context match for member listing", async () => {
+    getActiveCompanyId.mockResolvedValue(otherCompanyId);
+    const res = await listMembers(request("http://localhost:3000/api/companies/x/members"), { params: Promise.resolve({ companyId }) });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("COMPANY_CONTEXT_MISMATCH");
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("forwards member add with verified context", async () => {
+    apiFetch.mockResolvedValue({ success: true, membership: {} });
+    const body = { userId: "u1", role: "broker" };
+    const res = await addMember(new Request("http://localhost:3000/api/companies/x/members", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }), { params: Promise.resolve({ companyId }) });
+    expect(res.status).toBe(201);
+    expect(apiFetch).toHaveBeenCalledWith(`/api/companies/${companyId}/members`, expect.objectContaining({
+      token: "token-abc", companyId, init: { method: "POST", body: JSON.stringify(body) }
+    }));
+  });
+
+  it("forwards member update and removal", async () => {
+    apiFetch.mockResolvedValue({ success: true });
+    await updateMember(new Request("http://localhost:3000/api/companies/x/members/m1", {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: "viewer" })
+    }), { params: Promise.resolve({ companyId, membershipId: "m1" }) });
+    expect(apiFetch).toHaveBeenNthCalledWith(1, `/api/companies/${companyId}/members/m1`, {
+      token: "token-abc",
+      companyId,
+      demoMode: false,
+      init: { method: "PATCH", body: JSON.stringify({ role: "viewer" }) },
+    });
+
+    apiFetch.mockResolvedValue({ success: true });
+    await removeMember(request("http://localhost:3000/api/companies/x/members/m1"), { params: Promise.resolve({ companyId, membershipId: "m1" }) });
+    expect(apiFetch).toHaveBeenNthCalledWith(2, `/api/companies/${companyId}/members/m1`, {
+      token: "token-abc",
+      companyId,
+      demoMode: false,
+      init: { method: "DELETE" },
+    });
+  });
+
+  it("lists and creates invitations via company-scoped BFF", async () => {
+    apiFetch.mockResolvedValue({ success: true, invitations: [] });
+    await listInvitations(request(`http://localhost:3000/api/companies/${companyId}/invitations?include=all`), { params: Promise.resolve({ companyId }) });
+    expect(apiFetch).toHaveBeenCalledWith(`/api/companies/${companyId}/invitations?include=all`, expect.objectContaining({ companyId }));
+
+    apiFetch.mockResolvedValue({ success: true, invitation: {}, token: "raw" });
+    const body = { email: "a@b.com", role: "broker" };
+    const res = await createInvitation(new Request("http://localhost:3000/api/companies/x/invitations", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }), { params: Promise.resolve({ companyId }) });
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.token).toBe("raw");
+  });
+
+  it("revokes invitation and denies context mismatch", async () => {
+    apiFetch.mockResolvedValue({ success: true, invitation: { status: "revoked" } });
+    const res = await revokeInvitation(request("http://localhost:3000/api/companies/x/invitations/i1/revoke"), { params: Promise.resolve({ companyId, invitationId: "i1" }) });
+    expect(res.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith(`/api/companies/${companyId}/invitations/i1/revoke`, expect.objectContaining({ init: { method: "POST" } }));
+
+    getActiveCompanyId.mockResolvedValue(otherCompanyId);
+    const bad = await revokeInvitation(request("http://localhost:3000/api/companies/x/invitations/i1/revoke"), { params: Promise.resolve({ companyId, invitationId: "i1" }) });
+    expect(bad.status).toBe(403);
+  });
+
+  it("lists audit events with tenant context and forwards query", async () => {
+    apiFetch.mockResolvedValue({ success: true, events: [{ action: "INVITATION_CREATED" }] });
+    const res = await listAuditEvents(request(`http://localhost:3000/api/companies/${companyId}/audit-events?limit=10&entityType=Invitation`), { params: Promise.resolve({ companyId }) });
+    expect(res.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith(`/api/companies/${companyId}/audit-events?limit=10&entityType=Invitation`, expect.objectContaining({ companyId }));
+  });
+
+  it("accepts invitation via authenticated BFF without company context", async () => {
+    apiFetch.mockResolvedValue({ success: true, company: { id: companyId } });
+    const res = await acceptInvitation(new Request("http://localhost:3000/api/companies/invitations/accept", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "rawtok" })
+    }));
+    expect(res.status).toBe(200);
+    expect(apiFetch).toHaveBeenCalledWith('/api/companies/invitations/accept', expect.objectContaining({
+      token: "token-abc", init: { method: 'POST', body: JSON.stringify({ token: "rawtok" }) }
+    }));
+  });
+
+  it("rejects invitation accept without session", async () => {
+    getSessionToken.mockResolvedValue(null);
+    const res = await acceptInvitation(new Request("http://localhost:3000/api/companies/invitations/accept", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: "x" })
+    }));
+    expect(res.status).toBe(401);
+  });
+
+  it("maps backend API errors for company management routes", async () => {
+    const { ApiError } = await import("@/lib/api");
+    apiFetch.mockRejectedValue(new ApiError("Forbidden", { status: 403, code: "FORBIDDEN_COMPANY_ROLE" }));
+    const res = await listMembers(request("http://localhost:3000/api/companies/x/members"), { params: Promise.resolve({ companyId }) });
+    expect(res.status).toBe(403);
+    expect((await res.json()).code).toBe("FORBIDDEN_COMPANY_ROLE");
+  });
+});

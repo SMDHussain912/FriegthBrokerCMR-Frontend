@@ -140,3 +140,48 @@ export function DataPoint({ label, value, mono = false, className = "" }) {
     </div>
   );
 }
+
+export function Button({ children, variant = "primary", size = "md", className = "", type = "button", disabled = false, ...props }) {
+  const base = "inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-50 disabled:cursor-not-allowed";
+  const variants = {
+    primary: "bg-brand-600 text-white hover:bg-brand-500",
+    secondary: "border border-ink-700 bg-ink-850 text-mist-200 hover:bg-ink-700",
+    danger: "border border-fail-500/30 bg-fail-950/40 text-fail-400 hover:bg-fail-950/70",
+    ghost: "text-mist-400 hover:text-mist-100 hover:bg-ink-800",
+  };
+  const sizes = { sm: "px-2.5 py-1.5 text-xs", md: "px-3.5 py-2 text-sm" };
+  return (
+    <button type={type} disabled={disabled} className={`${base} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`} {...props}>
+      {children}
+    </button>
+  );
+}
+
+export function Alert({ children, type = "info", className = "" }) {
+  const tones = {
+    info: "border-brand-500/30 bg-brand-500/10 text-brand-200",
+    success: "border-pass-500/30 bg-pass-950/30 text-pass-300",
+    warning: "border-review-500/30 bg-review-950/30 text-review-300",
+    error: "border-fail-500/30 bg-fail-950/30 text-fail-300",
+  };
+  return (
+    <div role={type === "error" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm ${tones[type] || tones.info} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+export function Badge({ children, variant = "muted", className = "" }) {
+  const tones = {
+    info: "bg-brand-500/10 text-brand-300 ring-brand-500/25",
+    success: "bg-pass-950 text-pass-400 ring-pass-500/30",
+    warning: "bg-review-950 text-review-400 ring-review-500/30",
+    danger: "bg-fail-950 text-fail-400 ring-fail-500/30",
+    muted: "bg-ink-800 text-mist-300 ring-ink-600",
+  };
+  return (
+    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${tones[variant] || tones.muted} ${className}`}>
+      {children}
+    </span>
+  );
+}

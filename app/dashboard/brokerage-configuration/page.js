@@ -6,10 +6,10 @@ export default function BrokerageConfigurationPage() {
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    fetch("/api/loads/brokerage/configuration", { cache: "no-store" })
+    fetch("/api/vetting/configuration", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Could not load brokerage configuration.");
+        if (!response.ok) throw new Error(result.error || "Could not load vetting configuration.");
         if (active) setConfiguration(result.configuration || {});
       })
       .catch((loadError) => {
@@ -20,7 +20,7 @@ export default function BrokerageConfigurationPage() {
 
   return (
     <Panel>
-      <PanelHeader title="Brokerage configuration" />
+      <PanelHeader title="Vetting configuration" />
       {error ? <p role="alert" className="px-5 py-4 text-sm text-fail-400">{error}</p> : null}
       {configuration ? (
         <pre className="overflow-x-auto px-5 py-4 text-xs text-mist-300">{JSON.stringify(configuration, null, 2)}</pre>

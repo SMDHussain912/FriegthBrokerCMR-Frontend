@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
 import { getSessionToken } from "@/lib/session";
@@ -30,4 +31,13 @@ export async function GET(_request, { params }) {
       { status: 500 }
     );
   }
+=======
+import { forwardCarrierRequest } from "@/lib/carrier-bff";
+
+export async function GET(_request, { params }) {
+  const { loadId, carrierId } = await params;
+  return forwardCarrierRequest(
+    `/api/loads/${encodeURIComponent(loadId)}/eligibility/${encodeURIComponent(carrierId)}`
+  );
+>>>>>>> 8d2721a (Improved some dashboard, added workspace and load oprations)
 }
