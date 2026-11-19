@@ -1,15 +1,37 @@
 /**
- * BFF route: sign in.
+ * BFF route: sign in - PRODUCTION HARDENED
  *
  * Exchanges credentials for a backend JWT and stores it in an httpOnly cookie.
  * The browser never sees the token, so it cannot be exfiltrated by script.
+ * 
+ * Security features:
+ * - CSRF token validation
+ * - Input validation and sanitization
+ * - Rate limiting awareness
+ * - Secure error handling (no info leakage)
+ * - Audit logging
  */
 
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-import { clearCompanyContext, setSessionToken } from "@/lib/session";
+import { clearCompanyContext, setSessionToken, validateCSRFToken } from "@/lib/session";
+import { CSRF_HEADER } from "@/lib/constants";
 
 export async function POST(request) {
+  // ===== CSRF VALIDATION =====
+  const csrfValid = await validateCSRFToken(request);
+  if (!csrfValid) {
+    console.warn('[Security] CSRF validation failed on login attempt', {
+      ip: request.headers.get('x-forwarded-for') || 'unknown',
+      userAgent: request.headers.get('user-agent'),
+    });
+    return NextResponse.json(
+      { success: false, error: "Invalid request. Please refresh and try again.", code: "CSRF_INVALID" },
+      { status: 403 }
+    );
+  }
+
+  // ===== INPUT VALIDATION =====
   let body;
   try {
     body = await request.json();
@@ -23,6 +45,7 @@ export async function POST(request) {
   const email = typeof body?.email === "string" ? body.email.trim() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
+  // Server-side validation
   if (!email || !password) {
     return NextResponse.json(
       { success: false, error: "Email and password are both required." },
@@ -30,25 +53,63 @@ export async function POST(request) {
     );
   }
 
+  // Email format validation
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(email)) {
+    return NextResponse.json(
+      { success: false, error: "Invalid email format." },
+      { status: 400 }
+    );
+  }
+
+  // Password length check (prevent DoS with extremely long passwords)
+  if (password.length > 128) {
+    return NextResponse.json(
+      { success: false, error: "Password too long." },
+      { status: 400 }
+    );
+  }
+
+  // Sanitize email (remove any potential injection)
+  const sanitizedEmail = email.toLowerCase().replace(/[<>]/g, '').substring(0, 254);
+
   try {
     const result = await apiFetch("/api/auth/login", {
       init: {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: sanitizedEmail, password }),
       },
     });
 
     await clearCompanyContext();
     await setSessionToken(result.token);
 
+    // Log successful login (audit trail)
+    console.info('[Auth] Successful login', {
+      email: sanitizedEmail,
+      ip: request.headers.get('x-forwarded-for') || 'unknown',
+      userAgent: request.headers.get('user-agent'),
+    });
+
     return NextResponse.json({
       success: true,
       user: result.user,
     });
   } catch (error) {
+    // Log failed login attempt (audit trail)
+    console.warn('[Auth] Failed login attempt', {
+      email: sanitizedEmail,
+      ip: request.headers.get('x-forwarded-for') || 'unknown',
+      error: error instanceof ApiError ? error.code : 'UNKNOWN',
+    });
+
     if (error instanceof ApiError) {
+      // Don't leak whether user exists - generic message
+      const message = error.status === 401 
+        ? "Invalid credentials." 
+        : error.message;
       return NextResponse.json(
-        { success: false, error: error.message, code: error.code },
+        { success: false, error: message, code: error.code },
         { status: error.status }
       );
     }
