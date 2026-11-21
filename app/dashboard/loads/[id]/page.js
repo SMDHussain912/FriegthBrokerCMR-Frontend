@@ -3,7 +3,7 @@
  * the client-side detail view with eligibility evaluation.
  */
 
-import { getLoad } from "@/lib/data.server";
+import { getLoadServer } from "@/lib/data.server";
 import { ErrorState } from "@/components/states";
 import { Panel, PanelHeader } from "@/components/ui";
 import { LoadDetailClient } from "@/components/load-detail-client";
@@ -13,7 +13,7 @@ export default async function LoadDetailPage({ params }) {
 
   let load;
   try {
-    load = await getLoad(id);
+    load = await getLoadServer(id);
   } catch {
     return (
       <Panel>
