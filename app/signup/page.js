@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { getClientCsrfToken } from "@/lib/csrf-client";
+import { CSRF_HEADER } from "@/lib/constants";
 
 const ROLES = [
   { value: "broker", label: "Broker", description: "Posts loads and assigns carriers" },
@@ -28,9 +30,14 @@ export default function SignupPage() {
     setPending(true);
 
     try {
+      const csrfToken = await getClientCsrfToken();
       const response = await fetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({
           name: form.name,
           email: form.email,
@@ -47,9 +54,15 @@ export default function SignupPage() {
         return;
       }
 
+      // Re-read CSRF token in case /api/auth/register rotated it on session creation
+      const loginCsrfToken = await getClientCsrfToken();
       const loginResponse = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(loginCsrfToken ? { [CSRF_HEADER]: loginCsrfToken } : {}),
+        },
+        credentials: "include",
         body: JSON.stringify({ email: form.email, password: form.password }),
       });
 

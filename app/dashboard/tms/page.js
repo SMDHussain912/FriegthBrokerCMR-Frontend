@@ -47,6 +47,7 @@ export default async function OperationsPage() {
   let loads = [];
   let exceptions = [];
   let error = null;
+  let errorCode = "TMS_DASHBOARD_UNAVAILABLE";
 
   try {
     const [summaryResult, loadsResult, exceptionList] = await Promise.all([
@@ -59,19 +60,33 @@ export default async function OperationsPage() {
     exceptions = exceptionList;
   } catch (cause) {
     error = cause instanceof Error ? cause.message : "Could not load operations data.";
+    if (cause && typeof cause === "object" && "code" in cause && cause.code) {
+      errorCode = String(cause.code);
+    }
   }
 
   if (error) {
+    const needsCompany = errorCode === "ACTIVE_COMPANY_REQUIRED";
     return (
       <Panel>
         <ErrorState
-          title="Operations data unavailable"
+          title={needsCompany ? "Active company required" : "Operations data unavailable"}
           description={error}
-          code="TMS_DASHBOARD_UNAVAILABLE"
+          code={errorCode}
           action={
-            <Link href="/dashboard" className="text-xs text-brand-300 underline">
-              Back to dashboard
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              {needsCompany ? (
+                <Link
+                  href="/dashboard/companies"
+                  className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-500"
+                >
+                  Select or create a company
+                </Link>
+              ) : null}
+              <Link href="/dashboard" className="text-xs text-brand-300 underline">
+                Back to dashboard
+              </Link>
+            </div>
           }
         />
       </Panel>

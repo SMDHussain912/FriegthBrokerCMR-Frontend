@@ -14,7 +14,7 @@
 
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-import { clearCompanyContext, setSessionToken, validateCSRFToken } from "@/lib/session";
+import { clearCompanyContext, setActiveCompanyId, setSessionToken, validateCSRFToken } from "@/lib/session";
 import { CSRF_HEADER } from "@/lib/constants";
 
 export async function POST(request) {
@@ -81,8 +81,39 @@ export async function POST(request) {
       },
     });
 
+    const token = result.token || result.accessToken;
+    if (result.requiresMfa) {
+      return NextResponse.json({
+        success: true,
+        requiresMfa: true,
+        sessionId: result.sessionId,
+        user: result.user,
+      });
+    }
+    if (!token) {
+      return NextResponse.json(
+        { success: false, error: "Authentication service did not return a session token." },
+        { status: 502 }
+      );
+    }
+
     await clearCompanyContext();
-    await setSessionToken(result.token);
+    await setSessionToken(token);
+
+    // If the user belongs to exactly one company, auto-select it so dashboard
+    // pages work immediately without an extra company-picker step.
+    try {
+      const companiesRes = await apiFetch("/api/companies", { token });
+      const companies = Array.isArray(companiesRes?.companies) ? companiesRes.companies : [];
+      if (companies.length === 1) {
+        const singleId = companies[0]._id || companies[0].id || companies[0].company?._id;
+        if (singleId) {
+          await setActiveCompanyId(String(singleId));
+        }
+      }
+    } catch {
+      // Non-fatal: user can still pick or create a company from /dashboard/companies
+    }
 
     // Log successful login (audit trail)
     console.info('[Auth] Successful login', {

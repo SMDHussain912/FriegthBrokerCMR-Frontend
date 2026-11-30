@@ -52,21 +52,25 @@ function validateCSRF(request) {
   return true; // SameSite=Lax provides adequate protection
 }
 
-// Sanitize request - remove potentially dangerous headers
-function sanitizeRequest(request) {
-  const dangerousHeaders = [
-    'x-forwarded-host',
-    'x-forwarded-proto',
+// Sanitize request - detect potentially dangerous proxy/override headers
+function sanitizeRequest(request, ip = 'unknown') {
+  const overrideHeaders = [
     'x-original-url',
     'x-rewrite-url',
   ];
-  
-  // Note: We can't modify request headers in middleware, but we can log them
-  dangerousHeaders.forEach(h => {
+
+  overrideHeaders.forEach(h => {
     if (request.headers.has(h)) {
-      console.warn(`[Security] Suspicious header detected: ${h} from ${request.ip}`);
+      console.warn(`[Security] Suspicious header detected: ${h} from ${ip}`);
     }
   });
+
+  // Only flag x-forwarded-host if it disagrees with the Host header (host-header spoofing)
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const host = request.headers.get('host');
+  if (forwardedHost && host && forwardedHost !== host) {
+    console.warn(`[Security] Mismatched x-forwarded-host (${forwardedHost} vs ${host}) from ${ip}`);
+  }
 }
 
 export async function proxy(request) {
@@ -79,7 +83,7 @@ export async function proxy(request) {
   const response = await securityHeadersMiddleware(request);
   
   // Sanitize request
-  sanitizeRequest(request);
+  sanitizeRequest(request, ip);
   
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -116,11 +120,6 @@ export async function proxy(request) {
     const loginUrl = new URL("/", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
-  }
-  
-  // Redirect authenticated users away from login page
-  if (pathname === "/" && hasCookie) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   
   // ===== SECURITY: Prevent access to internal routes =====

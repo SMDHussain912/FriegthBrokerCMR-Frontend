@@ -8,8 +8,8 @@
 import Link from "next/link";
 import { Panel, PanelHeader, LoadStatusBadge, Chip, DataTable, Button } from "@/components/ui";
 import { EmptyState, TableSkeleton } from "@/components/states";
-import { listLoadsPage } from "@/lib/data";
-import { getSessionToken } from "@/lib/session";
+import { LoadTemplatesPanel } from "@/components/load-templates-panel";
+import { listLoadsServer } from "@/lib/data.server";
 import { formatCurrency, formatEquipment, formatRoute } from "@/lib/format";
 import { Suspense } from "react";
 
@@ -18,9 +18,17 @@ const PAGE_SIZE = 25;
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
   { value: "POSTED", label: "Posted" },
+  { value: "TENDERED", label: "Tendered" },
   { value: "ASSIGNED", label: "Assigned" },
+  { value: "DISPATCHED", label: "Dispatched" },
+  { value: "PICKED_UP", label: "Picked up" },
   { value: "IN_TRANSIT", label: "In transit" },
   { value: "DELIVERED", label: "Delivered" },
+  { value: "POD_RECEIVED", label: "POD received" },
+  { value: "INVOICED", label: "Invoiced" },
+  { value: "PAID", label: "Paid" },
+  { value: "RECONCILED", label: "Reconciled" },
+  { value: "EXCEPTION", label: "Exception" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
 
@@ -52,8 +60,7 @@ export default async function LoadsPage({ searchParams }) {
   let loadsError = null;
 
   try {
-    const token = await getSessionToken();
-    const result = await listLoadsPage({ page, limit: PAGE_SIZE, status: status || undefined }, { token });
+    const result = await listLoadsServer({ page, limit: PAGE_SIZE, status: status || undefined });
     loads = result.loads;
     pagination = result.pagination;
   } catch (error) {
@@ -64,21 +71,40 @@ export default async function LoadsPage({ searchParams }) {
   if (loadsError && loads.length === 0) {
     return (
       <Panel>
-        <PanelHeader title="Loads" description="Error loading loads data." />
-        <div className="p-4 text-red-400">{loadsError}</div>
+        <PanelHeader
+          title="Loads"
+          description="Active company context required to view loads."
+          action={
+            <Link href="/dashboard/companies" className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-500">
+              Select company
+            </Link>
+          }
+        />
+        <div className="p-4 text-sm text-amber-300">{loadsError}</div>
       </Panel>
     );
   }
 
   if (loads.length === 0) {
     return (
-      <Panel>
-        <PanelHeader title="Loads" description="No loads in the brokerage." />
-        <EmptyState
-          title="No loads yet"
-          description="Create a load to begin carrier vetting and dispatch."
-        />
-      </Panel>
+      <div className="space-y-6">
+        <Panel>
+          <PanelHeader
+            title="Loads"
+            description="No loads in the brokerage."
+            action={
+              <Link href="/dashboard/loads/create" className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-500">
+                Create load
+              </Link>
+            }
+          />
+          <EmptyState
+            title="No loads yet"
+            description="Create a load to begin carrier vetting and dispatch."
+          />
+        </Panel>
+        <LoadTemplatesPanel />
+      </div>
     );
   }
 
@@ -180,6 +206,8 @@ export default async function LoadsPage({ searchParams }) {
           )}
         </nav>
       ) : null}
+
+      <LoadTemplatesPanel />
     </div>
   );
 }

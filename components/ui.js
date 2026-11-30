@@ -4,7 +4,7 @@ import { vettingStateStyle, loadStateStyle } from "@/lib/format";
 export function Panel({ className = "", children }) {
   return (
     <section
-      className={`rounded-panel border border-ink-700 bg-ink-900/70 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset,0_12px_32px_-16px_rgba(0,0,0,0.8)] ${className}`}
+      className={`animate-panel-in rounded-panel border border-ink-700 bg-ink-900/70 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset,0_12px_32px_-16px_rgba(0,0,0,0.8)] transition-colors duration-200 ${className}`}
     >
       {children}
     </section>
@@ -142,7 +142,7 @@ export function DataPoint({ label, value, mono = false, className = "" }) {
 }
 
 export function Button({ children, variant = "primary", size = "md", className = "", type = "button", disabled = false, ...props }) {
-  const base = "inline-flex items-center justify-center rounded-md font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-50 disabled:cursor-not-allowed";
+  const base = "inline-flex items-center justify-center rounded-md font-medium transition-all duration-150 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100";
   const variants = {
     primary: "bg-brand-600 text-white hover:bg-brand-500",
     secondary: "border border-ink-700 bg-ink-850 text-mist-200 hover:bg-ink-700",
@@ -165,7 +165,7 @@ export function Alert({ children, type = "info", className = "" }) {
     error: "border-fail-500/30 bg-fail-950/30 text-fail-300",
   };
   return (
-    <div role={type === "error" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm ${tones[type] || tones.info} ${className}`}>
+    <div role={type === "error" ? "alert" : "status"} className={`animate-fade-in rounded-lg border px-4 py-3 text-sm ${tones[type] || tones.info} ${className}`}>
       {children}
     </div>
   );

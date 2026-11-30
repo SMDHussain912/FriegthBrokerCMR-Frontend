@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { getClientCsrfToken } from "@/lib/csrf-client";
+import { CSRF_HEADER } from "@/lib/constants";
 
 /**
  * Secure Login Form - Production Hardened
@@ -64,10 +66,12 @@ export default function LoginForm() {
     }
 
     try {
+      const csrfToken = await getClientCsrfToken();
       const response = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
+          ...(csrfToken ? { [CSRF_HEADER]: csrfToken } : {}),
         },
         body: JSON.stringify({ 
           email: sanitizedEmail, 

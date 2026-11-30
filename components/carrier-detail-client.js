@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Panel, PanelHeader, StatusBadge, Chip, DataPoint } from "@/components/ui";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { CarrierForm } from "@/components/carrier-form";
+import { CarrierComplianceWorkflow } from "@/components/carrier-compliance-workflow";
 
 export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingError = null, canManage = true }) {
   const [carrier, setCarrier] = useState(initialCarrier);
@@ -212,6 +213,12 @@ export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingE
           </div>
         )}
       </Panel>
+
+      <CarrierComplianceWorkflow
+        carrierId={carrier._id}
+        isDemoData={Boolean(carrier.isDemoData)}
+        onCarrierUpdate={setCarrier}
+      />
     </div>
   );
 }

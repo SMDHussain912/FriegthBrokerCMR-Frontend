@@ -6,8 +6,10 @@ import { Panel, PanelHeader, StatusBadge, Chip, DataPoint } from "@/components/u
 import { formatCurrency, formatDate, formatEquipment, formatLoadStatus } from "@/lib/format";
 import { getLoadEligibility } from "@/lib/data";
 import { EvidenceDrawer } from "./evidence-drawer";
+import { LoadWorkflowPanel } from "./load-workflow-panel";
 
-export function LoadDetailClient({ load }) {
+export function LoadDetailClient({ load: initialLoad }) {
+  const [load, setLoad] = useState(initialLoad);
   const [eligibility, setEligibility] = useState(null);
   const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState(null);
@@ -38,12 +40,28 @@ export function LoadDetailClient({ load }) {
           </>
         }
         action={
-          <Link
-            href="/dashboard/loads"
-            className="inline-flex items-center gap-1 rounded-lg border border-ink-700 bg-ink-850 px-3 py-1.5 text-[11px] font-medium text-mist-300 transition-colors hover:bg-ink-700"
-          >
-            Back to loads
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/loads/${load._id}/rate-confirmation`}
+              download={`rate-confirmation-${load.loadNumber || load._id}.pdf`}
+              className="inline-flex items-center gap-1 rounded-lg border border-brand-500/40 bg-brand-500/10 px-3 py-1.5 text-[11px] font-medium text-brand-300 transition-colors hover:bg-brand-500/20"
+            >
+              Rate Confirmation PDF
+            </a>
+            <a
+              href={`/api/loads/${load._id}/bol`}
+              download={`bol-${load.loadNumber || load._id}.pdf`}
+              className="inline-flex items-center gap-1 rounded-lg border border-ink-700 bg-ink-850 px-3 py-1.5 text-[11px] font-medium text-mist-200 transition-colors hover:bg-ink-700"
+            >
+              BOL PDF
+            </a>
+            <Link
+              href="/dashboard/loads"
+              className="inline-flex items-center gap-1 rounded-lg border border-ink-700 bg-ink-850 px-3 py-1.5 text-[11px] font-medium text-mist-300 transition-colors hover:bg-ink-700"
+            >
+              Back to loads
+            </Link>
+          </div>
         }
       />
 
@@ -72,6 +90,8 @@ export function LoadDetailClient({ load }) {
       {load.status === "POSTED" && (
         <AssignCarrierPanel load={load} />
       )}
+
+      <LoadWorkflowPanel load={load} onLoadChange={setLoad} />
 
       <LoadEligibilityPanel
         load={load}

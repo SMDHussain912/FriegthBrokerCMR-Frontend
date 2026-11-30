@@ -13,9 +13,7 @@ import { TableSkeleton } from "@/components/states";
 import { MetricCard } from "@/components/dashboard-metric";
 import { RecentLoadsTable } from "@/components/recent-loads-table";
 import { RecentCarriersTable } from "@/components/recent-carriers-table";
-import { listLoads } from "@/lib/data";
-import { listCarriersServer } from "@/lib/data.server";
-import { getSessionToken } from "@/lib/session";
+import { listCarriersServer, listLoadsServer } from "@/lib/data.server";
 import { Suspense } from "react";
 
 async function getDashboardMetrics() {
@@ -25,8 +23,8 @@ async function getDashboardMetrics() {
   let carriersError = null;
 
   try {
-    const token = await getSessionToken();
-    loads = await listLoads({}, { token });
+    const result = await listLoadsServer({ limit: 100 });
+    loads = result.loads;
   } catch (error) {
     loadsError = error instanceof Error ? error.message : "Failed to load loads";
     loads = [];

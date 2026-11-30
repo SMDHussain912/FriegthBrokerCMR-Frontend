@@ -8,9 +8,21 @@ const NAV = [
   { href: "/dashboard/loads", label: "Loads", icon: "↦" },
   { href: "/dashboard/loads/create", label: "Create Load", icon: "▧" },
   { href: "/dashboard/tms", label: "Operations", icon: "⇄" },
+  { href: "/dashboard/dispatch", label: "Dispatch Center", icon: "⌖" },
   { href: "/dashboard/crm", label: "CRM", icon: "◇" },
   { href: "/dashboard/carriers", label: "Carriers", icon: "⌂" },
+  { href: "/dashboard/carrier-portal", label: "Carrier Portal", icon: "⛟" },
+  { href: "/dashboard/customer-portal", label: "Customer Portal", icon: "◫" },
+  { href: "/dashboard/finance", label: "Finance", icon: "¤" },
+  { href: "/dashboard/reports", label: "Reports", icon: "▥" },
+  { href: "/dashboard/notifications", label: "Notifications", icon: "◎" },
+  { href: "/dashboard/audit", label: "Audit Log", icon: "⊞" },
+  { href: "/dashboard/import-export", label: "Import / Export", icon: "⇅" },
   { href: "/dashboard/companies", label: "Companies", icon: "▣" },
+  { href: "/dashboard/brokerage-configuration", label: "Vetting Config", icon: "⚙" },
+  { href: "/dashboard/integrations", label: "Integrations", icon: "⇄" },
+  { href: "/dashboard/ai-assistant", label: "AI Assistant", icon: "✦" },
+  { href: "/dashboard/admin", label: "Enterprise Admin", icon: "⌘" },
 ];
 
 /**
@@ -46,10 +58,10 @@ export function DashboardNav() {
             key={item.label}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all duration-150 ${
               isActive
-                ? "bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-500/20"
-                : "text-mist-400 hover:bg-ink-800 hover:text-mist-100"
+                ? "bg-brand-500/12 text-brand-300 ring-1 ring-inset ring-brand-500/25 shadow-[0_0_16px_-6px_rgba(59,130,246,0.45)]"
+                : "text-mist-400 hover:bg-ink-800 hover:text-mist-100 hover:translate-x-0.5"
             }`}
           >
             <span

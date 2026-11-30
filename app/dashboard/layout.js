@@ -23,13 +23,15 @@ export default async function DashboardLayout({ children }) {
     user = null;
   }
   if (!user) {
-    redirect("/");
+    redirect("/?session=expired");
   }
 
   return (
     <div className="flex h-screen flex-col bg-ink-950 text-mist-100 overflow-hidden">
+      {/* Subtle top signal accent */}
+      <div className="h-[2px] w-full bg-gradient-to-r from-brand-600/80 via-brand-400/70 to-pass-400/60 shrink-0" aria-hidden="true" />
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-ink-700 bg-ink-900/80 px-6 py-3 shrink-0 backdrop-blur-sm z-20">
+      <header className="flex items-center justify-between border-b border-ink-700 bg-ink-900/85 px-6 py-3 shrink-0 backdrop-blur-md z-20 transition-colors">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-sm font-semibold text-brand-300">
             FB
@@ -83,10 +85,10 @@ export default async function DashboardLayout({ children }) {
 
             <div className="px-3 py-4 border-t border-ink-700 mt-auto">
               <p className="text-[10px] uppercase tracking-[0.1em] text-mist-500">
-                Demo environment
+                Tenant security
               </p>
               <p className="text-xs text-mist-500">
-                All carrier evidence is labelled demo data.
+                Company-scoped operations enforced via verified membership.
               </p>
             </div>
           </aside>
