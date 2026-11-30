@@ -8,7 +8,6 @@ import { CSRF_HEADER } from "@/lib/constants";
 const ROLES = [
   { value: "broker", label: "Broker", description: "Posts loads and assigns carriers" },
   { value: "compliance_officer", label: "Compliance Officer", description: "Verifies insurance and vetting evidence" },
-  { value: "admin", label: "Administrator", description: "Full platform access" },
 ];
 
 export default function SignupPage() {

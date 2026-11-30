@@ -3,9 +3,10 @@
  */
 
 import { NextResponse } from "next/server";
-import { clearSessionToken } from "@/lib/session";
+import { clearCompanyContext, clearSessionToken } from "@/lib/session";
 
 export async function POST() {
   await clearSessionToken();
+  await clearCompanyContext();
   return NextResponse.json({ success: true });
 }

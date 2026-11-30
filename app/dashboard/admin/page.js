@@ -17,6 +17,7 @@ const TABS = [
 export default function EnterpriseAdminPage() {
   const [tab, setTab] = useState("overview");
   const [loading, setLoading] = useState(true);
+  const [forbidden, setForbidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -46,6 +47,11 @@ export default function EnterpriseAdminPage() {
   }, []);
 
   const applyAdminPayload = useCallback(({ cfgRes, usageRes, rolesRes, sessRes, auditRes }) => {
+    if (cfgRes?.code === "FORBIDDEN_PERMISSION" || cfgRes?.code === "MEMBERSHIP_REQUIRED") {
+      setForbidden(true);
+      return;
+    }
+    setForbidden(false);
     if (cfgRes?.config) setConfig(cfgRes.config);
     if (usageRes?.usage) setUsage(usageRes);
     setRoles(rolesRes?.roles || []);
@@ -209,6 +215,21 @@ export default function EnterpriseAdminPage() {
   }
 
   if (loading) return <LoadingState label="Loading enterprise administration…" />;
+  if (forbidden) {
+    return (
+      <Panel>
+        <PanelHeader
+          title="Enterprise administration"
+          description="Admin or company owner permissions are required to access this console."
+        />
+        <div className="p-5">
+          <Alert tone="error">
+            Access denied: your current role does not have permission to manage company administration settings.
+          </Alert>
+        </div>
+      </Panel>
+    );
+  }
 
   const flagsObj = config?.featureFlags && typeof config.featureFlags === "object" ? config.featureFlags : {};
 

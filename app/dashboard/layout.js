@@ -8,7 +8,7 @@
  */
 
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/data.server";
+import { getCarrierCapabilities, getCurrentUser } from "@/lib/data.server";
 import { logoutAction } from "@/app/actions/logout";
 import { DashboardNav, DashboardNavCompact } from "@/components/dashboard-nav";
 import { ActiveCompanySwitcher } from "@/components/active-company-switcher";
@@ -24,6 +24,16 @@ export default async function DashboardLayout({ children }) {
   }
   if (!user) {
     redirect("/?session=expired");
+  }
+
+  let effectiveRole = user.role;
+  try {
+    const ctx = await getCarrierCapabilities();
+    if (ctx?.membershipRole) {
+      effectiveRole = ctx.membershipRole;
+    }
+  } catch {
+    // No active company selected yet; keep user.role
   }
 
   return (
@@ -51,7 +61,7 @@ export default async function DashboardLayout({ children }) {
           <div className="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg border border-ink-700 bg-ink-850/50 text-xs text-mist-300">
             <span className="font-medium text-mist-100">{user.name}</span>
             <span className="text-mist-500">·</span>
-            <span>{user.role}</span>
+            <span>{effectiveRole}</span>
           </div>
           <form action={logoutAction} className="ml-2">
             <button
@@ -74,14 +84,14 @@ export default async function DashboardLayout({ children }) {
           every table scrolled sideways. Below `md` the rail is replaced by a
           horizontally scrollable row and the main stage takes the full width.
         */}
-        <DashboardNavCompact />
+        <DashboardNavCompact userRole={effectiveRole} />
 
         <div className="flex flex-1 overflow-hidden">
           {/* Sidebar — desktop only */}
           <aside
             className="hidden md:flex w-64 flex-col border-r border-ink-700 bg-ink-900 shrink-0"
           >
-            <DashboardNav />
+            <DashboardNav userRole={effectiveRole} />
 
             <div className="px-3 py-4 border-t border-ink-700 mt-auto">
               <p className="text-[10px] uppercase tracking-[0.1em] text-mist-500">

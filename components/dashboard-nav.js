@@ -22,8 +22,23 @@ const NAV = [
   { href: "/dashboard/brokerage-configuration", label: "Vetting Config", icon: "⚙" },
   { href: "/dashboard/integrations", label: "Integrations", icon: "⇄" },
   { href: "/dashboard/ai-assistant", label: "AI Assistant", icon: "✦" },
-  { href: "/dashboard/admin", label: "Enterprise Admin", icon: "⌘" },
+  { href: "/dashboard/admin", label: "Enterprise Admin", icon: "⌘", adminOnly: true },
 ];
+
+const ADMIN_ROLES = new Set([
+  "broker_owner",
+  "broker_admin",
+  "admin",
+  "platform_admin",
+  "carrier_owner",
+  "carrier_admin",
+]);
+
+function visibleNavItems(userRole) {
+  if (!userRole) return NAV;
+  const isAdmin = ADMIN_ROLES.has(String(userRole));
+  return NAV.filter((item) => !item.adminOnly || isAdmin);
+}
 
 /**
  * Resolves whether a nav item is the active one for a pathname.
@@ -45,12 +60,13 @@ function isActiveItem(item, pathname) {
  * `window` is undefined during server rendering and the active state could
  * never be painted on the first response.
  */
-export function DashboardNav() {
+export function DashboardNav({ userRole } = {}) {
   const pathname = usePathname();
+  const items = visibleNavItems(userRole);
 
   return (
     <nav className="flex-1 px-3 py-4 space-y-1" aria-label="Console sections">
-      {NAV.map((item) => {
+      {items.map((item) => {
         const isActive = isActiveItem(item, pathname);
 
         return (
@@ -91,15 +107,16 @@ export function DashboardNav() {
  * The desktop rail is unaffected: the layout hides this component from `md`
  * upwards and hides `DashboardNav` below `md`.
  */
-export function DashboardNavCompact() {
+export function DashboardNavCompact({ userRole } = {}) {
   const pathname = usePathname();
+  const items = visibleNavItems(userRole);
 
   return (
     <nav
       aria-label="Console sections (compact)"
       className="md:hidden flex gap-1 overflow-x-auto border-b border-ink-700 bg-ink-900 px-2 py-2 shrink-0"
     >
-      {NAV.map((item) => {
+      {items.map((item) => {
         const isActive = isActiveItem(item, pathname);
 
         return (
