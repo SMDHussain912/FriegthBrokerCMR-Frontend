@@ -7,6 +7,7 @@ import { MetricCard } from "@/components/dashboard-metric";
 import { LoadingState, EmptyState } from "@/components/states";
 import { formatDate, formatRoute } from "@/lib/format";
 import { useRealtimeEvents } from "@/lib/use-realtime-events";
+import { bffFetch } from "@/lib/csrf-client";
 
 export default function DispatchCenterPage() {
   const [board, setBoard] = useState(null);
@@ -52,7 +53,7 @@ export default function DispatchCenterPage() {
     setError("");
     setNotice("");
     try {
-      const res = await fetch(`/api/tms/loads/${encodeURIComponent(trackingModal._id)}/tracking`, {
+      const res = await bffFetch(`/api/tms/loads/${encodeURIComponent(trackingModal._id)}/tracking`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

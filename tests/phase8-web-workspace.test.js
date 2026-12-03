@@ -44,7 +44,15 @@ const FinancePage = (await import("@/app/dashboard/finance/page")).default;
 const NotificationsPage = (await import("@/app/dashboard/notifications/page")).default;
 const ImportExportPage = (await import("@/app/dashboard/import-export/page")).default;
 
-const req = (url, init) => new Request(url, init);
+const req = (url, init = {}) => {
+  const headers = new Headers(init.headers);
+  const method = (init.method || "GET").toUpperCase();
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    if (!headers.has("cookie")) headers.set("cookie", "fbc_csrf=test-csrf-token");
+    if (!headers.has("x-csrf-token")) headers.set("x-csrf-token", "test-csrf-token");
+  }
+  return new Request(url, { ...init, headers });
+};
 
 describe("Phase 8 BFF & Web Workspace", () => {
   beforeEach(() => {

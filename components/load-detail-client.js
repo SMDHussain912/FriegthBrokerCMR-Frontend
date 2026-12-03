@@ -7,6 +7,7 @@ import { formatCurrency, formatDate, formatEquipment, formatLoadStatus } from "@
 import { getLoadEligibility } from "@/lib/data";
 import { EvidenceDrawer } from "./evidence-drawer";
 import { LoadWorkflowPanel } from "./load-workflow-panel";
+import { bffFetch } from "@/lib/csrf-client";
 
 export function LoadDetailClient({ load: initialLoad }) {
   const [load, setLoad] = useState(initialLoad);
@@ -216,7 +217,6 @@ function LoadEligibilityPanel({
 function AssignCarrierPanel({ load }) {
   const [carriers, setCarriers] = useState([]);
   const [carriersLoading, setCarriersLoading] = useState(true);
-  const [actorRole, setActorRole] = useState("broker");
   const [selectedCarrierId, setSelectedCarrierId] = useState("");
   const [overrideReason, setOverrideReason] = useState("");
   const [pending, setPending] = useState(false);
@@ -232,15 +232,6 @@ function AssignCarrierPanel({ load }) {
         setCarriersLoading(false);
       })
       .catch(() => setCarriersLoading(false));
-
-    // Fetch the current user's role from the session (cookie is httpOnly,
-    // so a same-origin fetch includes it automatically).
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.user?.role) setActorRole(data.user.role);
-      })
-      .catch(() => {});
   }, []);
 
   async function handleAssign(event) {
@@ -249,12 +240,11 @@ function AssignCarrierPanel({ load }) {
     setPending(true);
 
     try {
-      const response = await fetch(`/api/loads/${encodeURIComponent(load._id)}/assign`, {
+      const response = await bffFetch(`/api/loads/${encodeURIComponent(load._id)}/assign`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           carrierId: selectedCarrierId,
-          actorRole,
           overrideReason: overrideReason || undefined,
         }),
       });

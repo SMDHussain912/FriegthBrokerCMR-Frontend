@@ -14,7 +14,7 @@
 
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-import { clearCompanyContext, setActiveCompanyId, setSessionToken, validateCSRFToken } from "@/lib/session";
+import { clearCompanyContext, setActiveCompanyId, setSessionTokens, validateCSRFToken } from "@/lib/session";
 import { CSRF_HEADER } from "@/lib/constants";
 
 export async function POST(request) {
@@ -74,7 +74,8 @@ export async function POST(request) {
   const sanitizedEmail = email.toLowerCase().replace(/[<>]/g, '').substring(0, 254);
 
   try {
-    const result = await apiFetch("/api/auth/login", {
+    const { data: result, refreshToken } = await apiFetch("/api/auth/login", {
+      returnMeta: true,
       init: {
         method: "POST",
         body: JSON.stringify({ email: sanitizedEmail, password }),
@@ -98,7 +99,7 @@ export async function POST(request) {
     }
 
     await clearCompanyContext();
-    await setSessionToken(token);
+    await setSessionTokens(token, refreshToken);
 
     // If the user belongs to exactly one company, auto-select it so dashboard
     // pages work immediately without an extra company-picker step.
