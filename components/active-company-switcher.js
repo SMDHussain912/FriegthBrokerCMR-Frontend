@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { bffFetch } from "@/lib/csrf-client";
 
 export function ActiveCompanySwitcher() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export function ActiveCompanySwitcher() {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch("/api/companies/active", {
+      const response = await bffFetch("/api/companies/active", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

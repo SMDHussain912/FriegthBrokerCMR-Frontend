@@ -48,7 +48,15 @@ const { GET: getActivity } = await import("@/app/api/tms/activity/route");
 const { GET: getExceptions } = await import("@/app/api/tms/exceptions/route");
 const { GET: getLoads } = await import("@/app/api/loads/route");
 
-const request = (url, init) => new Request(url, init);
+const request = (url, init = {}) => {
+  const headers = new Headers(init.headers);
+  const method = (init.method || "GET").toUpperCase();
+  if (!init.skipCsrf && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    if (!headers.has("cookie")) headers.set("cookie", "fbc_csrf=test-csrf-token");
+    if (!headers.has("x-csrf-token")) headers.set("x-csrf-token", "test-csrf-token");
+  }
+  return new Request(url, { ...init, headers });
+};
 
 const jsonBody = (body, init) => ({
   method: "POST",
@@ -115,6 +123,17 @@ describe("CRM BFF routes", () => {
 
     expect(response.status).toBe(200);
     expectVerifiedContext();
+  });
+
+  it("rejects a mutation without a CSRF token with 403 CSRF_INVALID", async () => {
+    const response = await createCustomer(
+      request("http://localhost:3000/api/crm/customers", jsonBody({ name: "Acme" }, { skipCsrf: true }))
+    );
+
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe("CSRF_INVALID");
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 
   it("refuses to widen scope to a client-supplied company on write", async () => {

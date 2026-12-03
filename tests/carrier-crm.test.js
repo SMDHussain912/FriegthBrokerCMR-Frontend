@@ -164,6 +164,7 @@ describe("CarrierDetailClient archive flow", () => {
 
 describe("ActiveCompanySwitcher", () => {
   it("loads and switches the company using the same-origin verified selection endpoint", async () => {
+    document.cookie = "fbc_csrf=test-csrf-token";
     fetch.mockResolvedValueOnce(response({ success: true, companyId: "a".repeat(24), demoMode: false }))
       .mockResolvedValueOnce(response({ success: true, companyId: "b".repeat(24), demoMode: false }));
     render(<ActiveCompanySwitcher />);
@@ -179,6 +180,7 @@ describe("ActiveCompanySwitcher", () => {
   });
 
   it("shows membership validation errors and does not refresh on denial", async () => {
+    document.cookie = "fbc_csrf=test-csrf-token";
     fetch.mockResolvedValueOnce(response({ success: true, companyId: null, demoMode: false }))
       .mockResolvedValueOnce(response({ success: false, error: "Not a member of this company." }, 403));
     render(<ActiveCompanySwitcher />);

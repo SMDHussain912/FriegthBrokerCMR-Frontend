@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { bffFetch } from "@/lib/csrf-client";
 
 const EQUIPMENT_TYPES = ["DRY_VAN", "REEFER", "FLATBED"];
 
@@ -70,7 +71,7 @@ export default function CreateLoadPage() {
     };
 
     try {
-      const response = await fetch("/api/loads", {
+      const response = await bffFetch("/api/loads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(loadData),

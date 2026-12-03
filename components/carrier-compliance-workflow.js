@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { Alert, Button, Panel, PanelHeader, StatusBadge } from "@/components/ui";
 import { formatDate } from "@/lib/format";
+import { bffFetch } from "@/lib/csrf-client";
 
 export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCarrierUpdate }) {
   const [history, setHistory] = useState([]);
@@ -36,7 +37,7 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
     setError("");
     setNotice("");
     try {
-      const res = await fetch(`/api/carriers/${encodeURIComponent(carrierId)}/qualify`, {
+      const res = await bffFetch(`/api/carriers/${encodeURIComponent(carrierId)}/qualify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -63,7 +64,7 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
     setError("");
     setNotice("");
     try {
-      const res = await fetch(`/api/carriers/${encodeURIComponent(carrierId)}/${decisionAction}`, {
+      const res = await bffFetch(`/api/carriers/${encodeURIComponent(carrierId)}/${decisionAction}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: reason.trim(), reviewerNotes: reviewerNotes.trim() || undefined }),

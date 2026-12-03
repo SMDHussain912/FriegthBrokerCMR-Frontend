@@ -73,7 +73,7 @@ describe("LoadDetailClient", () => {
   async function renderLoadDetail() {
     const result = render(<LoadDetailClient load={load} />);
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/auth/me");
+      expect(fetchMock).toHaveBeenCalledWith("/api/carriers");
     });
     return result;
   }
@@ -106,13 +106,11 @@ describe("LoadDetailClient", () => {
     ).toBeInTheDocument();
   });
 
-  it("loads the carrier list and session from the BFF on mount", async () => {
+  it("loads the carrier list from the BFF on mount (actorRole removed from client)", async () => {
     await renderLoadDetail();
 
-    // These two BFF routes used to 404, which is why the carrier dropdown
-    // stayed empty and the actor role stayed at its default.
     expect(fetchMock).toHaveBeenCalledWith("/api/carriers");
-    expect(fetchMock).toHaveBeenCalledWith("/api/auth/me");
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/auth/me");
   });
 
   it("renders the eligibility panel", async () => {
