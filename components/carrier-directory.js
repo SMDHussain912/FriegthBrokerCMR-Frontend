@@ -26,6 +26,16 @@ export function CarrierDirectory({ demoMode = false, canCreate = false, companyI
   const [page, setPage] = useState(1);
   const [retryKey, setRetryKey] = useState(0);
 
+  // Apply typed search after a short idle period; the Search button still submits immediately.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const query = draftQuery.trim();
+      setFilters((current) => current.query === query ? current : { ...current, query });
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draftQuery]);
+
   const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE), sortBy, sortOrder });
   for (const [key, value] of Object.entries(filters)) {
     if (value) params.set(key, value);
