@@ -1,5 +1,8 @@
 import "./globals.css";
 
+// Each document needs the current request's CSP nonce on Next.js scripts.
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: {
     default: "FreightBrokerCMR — Carrier Vetting Control Tower",

@@ -51,7 +51,7 @@ export function CompanyForm({ initialValues, onSubmit }) {
             }>
             <option value="brokerage">Brokerage</option>
             <option value="carrier">Carrier</option>
-            <option value="platform">Platform</option>
+            {initialValues?.type === "platform" && <option value="platform">Platform</option>}
           </select>
         </div>
       </div>

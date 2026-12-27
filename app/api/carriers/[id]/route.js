@@ -1,3 +1,4 @@
+import { validateCSRFToken } from "@/lib/session";
 import { forwardCarrierRequest } from "@/lib/carrier-bff";
 import { NextResponse } from "next/server";
 
@@ -7,6 +8,9 @@ export async function GET(_request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
+  if (!(await validateCSRFToken(request))) {
+    return NextResponse.json({success:false,code:"CSRF_INVALID",error:"Refresh the page and try again."},{status:403});
+  }
   let body;
   try {
     body = await request.json();

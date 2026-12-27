@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthForm } from "@/components/auth-form";
 import { useState } from "react";
 import Link from "next/link";
 import { getClientCsrfToken } from "@/lib/csrf-client";
@@ -62,7 +63,7 @@ export default function ForgotPasswordPage() {
         </div>
 
         <div className="rounded-panel border border-ink-700 bg-ink-900/80 p-6 shadow-2xl backdrop-blur-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <AuthForm onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="email"
@@ -108,7 +109,7 @@ export default function ForgotPasswordPage() {
             >
               {pending ? "Sending…" : "Send reset link"}
             </button>
-          </form>
+          </AuthForm>
 
           <p className="mt-5 text-center text-xs text-mist-400">
             Remembered your password?{" "}

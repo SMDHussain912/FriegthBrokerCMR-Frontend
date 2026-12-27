@@ -1,3 +1,4 @@
+import { CarrierComplianceWorkflow } from "@/components/carrier-compliance-workflow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CarrierDirectory } from "@/components/carrier-directory";
@@ -30,6 +31,7 @@ const carrier = {
 };
 
 beforeEach(() => {
+  document.cookie = "fbc_csrf=test-csrf-token";
   router.push.mockReset();
   router.refresh.mockReset();
   vi.stubGlobal("fetch", vi.fn());
@@ -112,6 +114,7 @@ describe("CarrierForm", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/carriers", expect.objectContaining({ method: "POST" })));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/dashboard/carriers/new-carrier"));
     const payload = JSON.parse(fetch.mock.calls[0][1].body);
+    expect(fetch.mock.calls[0][1].headers.get("x-csrf-token")).toBe("test-csrf-token");
     expect(payload.legalName).toBe("New Freight");
     expect(payload.company).toBeUndefined();
   });
@@ -190,4 +193,10 @@ describe("ActiveCompanySwitcher", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Not a member of this company.");
     expect(router.refresh).not.toHaveBeenCalled();
   });
+});
+
+it("allows a history-only reviewer to inspect records without changing decisions", async () => {
+  render(<CarrierComplianceWorkflow carrierId="carrier-1" permissions={{ history: true, qualify: false, decide: false }} />);
+  expect(screen.getByRole("button", { name: "Load history" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Run qualification|Approve|Suspend|Reactivate|Reject/ })).toBeNull();
 });

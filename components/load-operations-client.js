@@ -521,6 +521,7 @@ export function LoadOperationsClient({ load, carriers }) {
                     min="0"
                     step="0.01"
                     className={inputClass}
+                    required
                     value={tenderForm.rateOffered}
                     onChange={(event) => setTenderForm({ ...tenderForm, rateOffered: event.target.value })}
                   />

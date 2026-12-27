@@ -1,24 +1,18 @@
 "use client";
 
+import { AuthForm } from "@/components/auth-form";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getClientCsrfToken } from "@/lib/csrf-client";
 import { CSRF_HEADER } from "@/lib/constants";
 
-const ROLES = [
-  { value: "broker", label: "Broker", description: "Posts loads and assigns carriers" },
-  { value: "compliance_officer", label: "Compliance Officer", description: "Verifies insurance and vetting evidence" },
-];
-
 export default function SignupPage() {
   const router = useRouter();
-  const nextPath = "/dashboard";
 
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
-    role: "broker",
   });
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(false);
@@ -41,7 +35,6 @@ export default function SignupPage() {
           name: form.name,
           email: form.email,
           password: form.password,
-          role: form.role,
         }),
       });
 
@@ -53,26 +46,7 @@ export default function SignupPage() {
         return;
       }
 
-      // Re-read CSRF token in case /api/auth/register rotated it on session creation
-      const loginCsrfToken = await getClientCsrfToken();
-      const loginResponse = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(loginCsrfToken ? { [CSRF_HEADER]: loginCsrfToken } : {}),
-        },
-        credentials: "include",
-        body: JSON.stringify({ email: form.email, password: form.password }),
-      });
-
-      if (!loginResponse.ok) {
-        setError(body?.message || "Account created, but sign-in failed — please sign in manually.");
-        setPending(false);
-        return;
-      }
-
-      router.replace(nextPath);
-      router.refresh();
+      router.replace("/verify-email");
     } catch {
       setError("Network error — could not reach the sign-up service.");
       setPending(false);
@@ -94,7 +68,7 @@ export default function SignupPage() {
         </div>
 
         <div className="rounded-panel border border-ink-700 bg-ink-900/80 p-6 shadow-2xl backdrop-blur-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <AuthForm onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="name"
@@ -148,37 +122,15 @@ export default function SignupPage() {
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={12}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="••••••••"
                 className="mt-2 w-full rounded-lg border border-ink-600 bg-ink-850 px-3 py-2.5 text-sm text-mist-100 placeholder:text-mist-500 transition-colors focus:border-brand-500 focus:outline-none"
               />
               <p className="mt-1 text-[10px] text-mist-500 uppercase tracking-[0.08em]">
-                At least 8 characters
+                Use 12 or more characters with uppercase, lowercase, a number and a symbol.
               </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="role"
-                className="block text-[11px] font-medium uppercase tracking-[0.08em] text-mist-400"
-              >
-                Who are you? (your role)
-              </label>
-              <select
-                id="role"
-                name="role"
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="mt-2 w-full rounded-lg border border-ink-600 bg-ink-850 px-3 py-2.5 text-sm text-mist-100 transition-colors focus:border-brand-500 focus:outline-none"
-              >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label} — {r.description}
-                  </option>
-                ))}
-              </select>
             </div>
 
             {error ? (
@@ -195,9 +147,9 @@ export default function SignupPage() {
               disabled={pending}
               className="w-full rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {pending ? "Creating account…" : "Create account & sign in"}
+              {pending ? "Creating account…" : "Create account"}
             </button>
-          </form>
+          </AuthForm>
 
           <div className="flex items-center justify-between pt-1 text-xs">
             <button
@@ -212,7 +164,7 @@ export default function SignupPage() {
 
         <p className="mt-6 text-center text-xs leading-relaxed text-mist-500">
           Every dispatch decision is backed by itemized, versioned evidence.<br />
-          Your role determines what you can see and do in the console.
+          Check your email for a verification link after signing up.
         </p>
       </div>
     </main>

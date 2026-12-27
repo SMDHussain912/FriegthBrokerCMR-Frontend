@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthForm } from "@/components/auth-form";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getClientCsrfToken } from "@/lib/csrf-client";
@@ -168,7 +169,7 @@ export default function LoginForm() {
 
   if (mfaSessionId) {
     return (
-      <form onSubmit={handleMfaSubmit} className="space-y-4" noValidate>
+      <AuthForm onSubmit={handleMfaSubmit} className="space-y-4" noValidate>
         <div>
           <h2 className="text-sm font-semibold text-mist-100">Two-factor authentication</h2>
           <p className="mt-1 text-xs text-mist-400">
@@ -244,12 +245,12 @@ export default function LoginForm() {
             Back to sign in
           </button>
         </div>
-      </form>
+      </AuthForm>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <AuthForm onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div>
         <label
           htmlFor="email"
@@ -334,6 +335,6 @@ export default function LoginForm() {
           Forgot password?
         </a>
       </div>
-    </form>
+    </AuthForm>
   );
 }

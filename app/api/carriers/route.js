@@ -1,3 +1,4 @@
+import { validateCSRFToken } from "@/lib/session";
 /**
  * BFF route: list carriers.
  *
@@ -29,6 +30,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  if (!(await validateCSRFToken(request))) {
+    return NextResponse.json({success:false,code:"CSRF_INVALID",error:"Refresh the page and try again."},{status:403});
+  }
   let body;
   try {
     body = await request.json();

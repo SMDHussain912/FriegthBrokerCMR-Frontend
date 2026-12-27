@@ -1,5 +1,7 @@
 "use client";
 
+import { bffFetch } from "@/lib/csrf-client";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +10,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { CarrierForm } from "@/components/carrier-form";
 import { CarrierComplianceWorkflow } from "@/components/carrier-compliance-workflow";
 
-export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingError = null, canManage = true }) {
+export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingError = null, canManage = false, compliance }) {
   const [carrier, setCarrier] = useState(initialCarrier);
   const [editing, setEditing] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -21,7 +23,7 @@ export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingE
     setArchiving(true);
     setArchiveError("");
     try {
-      const response = await fetch(`/api/carriers/${encodeURIComponent(carrier._id)}/archive`, {
+      const response = await bffFetch(`/api/carriers/${encodeURIComponent(carrier._id)}/archive`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: archiveReason.trim() }),
@@ -215,6 +217,7 @@ export function CarrierDetailClient({ carrier: initialCarrier, vetting, vettingE
       </Panel>
 
       <CarrierComplianceWorkflow
+        permissions={compliance}
         carrierId={carrier._id}
         isDemoData={Boolean(carrier.isDemoData)}
         onCarrierUpdate={setCarrier}

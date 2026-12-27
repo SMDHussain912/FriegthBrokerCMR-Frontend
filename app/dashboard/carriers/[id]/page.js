@@ -65,6 +65,7 @@ export default async function CarrierDetailPage({ params }) {
       vetting={vetting}
       vettingError={vettingError}
       canManage={capabilities.canManage}
+      compliance={capabilities.compliance}
     />
   );
 }

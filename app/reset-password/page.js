@@ -1,5 +1,6 @@
 "use client";
 
+import { AuthForm } from "@/components/auth-form";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -61,7 +62,7 @@ function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <AuthForm onSubmit={handleSubmit} className="space-y-4">
       {!initialToken ? (
         <div>
           <label
@@ -150,7 +151,7 @@ function ResetPasswordForm() {
       >
         {pending ? "Updating…" : "Update password"}
       </button>
-    </form>
+    </AuthForm>
   );
 }
 

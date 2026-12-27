@@ -1,5 +1,7 @@
 "use client";
 
+import { bffFetch } from "@/lib/csrf-client";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Panel, PanelHeader } from "@/components/ui";
@@ -10,7 +12,7 @@ const initialForm = (carrier) => ({
   dotNumber: carrier?.dotNumber || "",
   mcNumber: carrier?.mcNumber || "",
   authorityGrantDate: carrier?.authorityGrantDate ? String(carrier.authorityGrantDate).slice(0, 10) : "",
-  authorityStatus: carrier?.authorityStatus || "ACTIVE",
+  authorityStatus: carrier?.authorityStatus || "PENDING",
   safetyRating: carrier?.safetyRating || "NONE",
   phone: carrier?.contact?.phone || "",
   email: carrier?.contact?.email || "",
@@ -66,7 +68,7 @@ export function CarrierForm({ carrier = null, onCancel, onSaved }) {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch(editing ? `/api/carriers/${encodeURIComponent(carrier._id)}` : "/api/carriers", {
+      const response = await bffFetch(editing ? `/api/carriers/${encodeURIComponent(carrier._id)}` : "/api/carriers", {
         method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toPayload(form)),

@@ -5,7 +5,7 @@ import { Alert, Button, Panel, PanelHeader, StatusBadge } from "@/components/ui"
 import { formatDate } from "@/lib/format";
 import { bffFetch } from "@/lib/csrf-client";
 
-export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCarrierUpdate }) {
+export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, permissions, onCarrierUpdate }) {
   const [history, setHistory] = useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,21 +16,21 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
   const [reviewerNotes, setReviewerNotes] = useState("");
 
   const loadHistory = useCallback(async () => {
-    if (!carrierId || isDemoData || typeof fetch !== "function") return;
+    if (!permissions?.history || !carrierId || isDemoData || typeof fetch !== "function") return;
     setBusy(true);
+    setError("");
     try {
       const res = await fetch(`/api/carriers/${encodeURIComponent(carrierId)}/qualification-history`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        setHistory(data.history || []);
-        setHistoryLoaded(true);
-      }
-    } catch {
-      // Non-fatal
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not load history.");
+      setHistory(data.history || []);
+      setHistoryLoaded(true);
+    } catch (err) {
+      setError(err.message || "Could not load history.");
     } finally {
       setBusy(false);
     }
-  }, [carrierId, isDemoData]);
+  }, [carrierId, isDemoData, permissions?.history]);
 
   async function handleQualify() {
     setBusy(true);
@@ -84,7 +84,7 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
     }
   }
 
-  if (isDemoData) {
+  if (isDemoData || !permissions || !Object.values(permissions).some(Boolean)) {
     return null;
   }
 
@@ -92,16 +92,17 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
     <Panel>
       <PanelHeader
         title="Qualification & compliance governance"
-        description="Run live provider checks and manage versioned compliance decisions with mandatory audit justification."
+        description="Review qualification records and track compliance decisions."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={busy} onClick={handleQualify}>
+            {permissions.qualify && <Button size="sm" variant="secondary" disabled={busy} onClick={handleQualify}>
               {busy ? "Running…" : "Run qualification"}
-            </Button>
+            </Button>}
+            {permissions.decide && <>
             <Button size="sm" disabled={busy} onClick={() => setDecisionAction("approve")}>Approve</Button>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => setDecisionAction("reactivate")}>Reactivate</Button>
             <Button size="sm" variant="danger" disabled={busy} onClick={() => setDecisionAction("suspend")}>Suspend</Button>
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => setDecisionAction("reject")}>Reject</Button>
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setDecisionAction("reject")}>Reject</Button></>}
           </div>
         }
       />
@@ -109,7 +110,7 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
       {error ? <div className="px-5 pt-3"><Alert tone="error">{error}</Alert></div> : null}
       {notice ? <div className="px-5 pt-3"><Alert tone="success">{notice}</Alert></div> : null}
 
-      <div className="p-5">
+      {permissions.history && <div className="p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-[11px] font-medium uppercase tracking-wider text-mist-500">Qualification history</h3>
           <Button size="sm" variant="secondary" disabled={busy} onClick={loadHistory}>
@@ -136,7 +137,7 @@ export function CarrierComplianceWorkflow({ carrierId, isDemoData = false, onCar
             ))}
           </ul>
         )}
-      </div>
+      </div>}
 
       {decisionAction ? (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">

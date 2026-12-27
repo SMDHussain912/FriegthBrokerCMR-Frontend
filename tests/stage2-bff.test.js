@@ -157,6 +157,7 @@ describe("Stage 2 Frontend BFF & Proxy Hardening", () => {
       const req = new Request("https://app.example.com/dashboard");
       const res = securityHeaders(req);
       const csp = res.headers.get("Content-Security-Policy");
+      expect(res.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
       expect(csp).toContain("connect-src 'self'");
       expect(csp).not.toContain("*.vercel.app");
       expect(res.headers.get("Cross-Origin-Embedder-Policy")).toBe("credentialless");

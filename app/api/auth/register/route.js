@@ -1,8 +1,7 @@
 /**
  * BFF route: register a new account - PRODUCTION HARDENED
  *
- * Forwards name, email, password and role to the backend, then stores the
- * returned JWT in an httpOnly session cookie so the browser never sees it.
+ * Registration starts email verification. Sign-in is a separate operation.
  * 
  * Security features:
  * - CSRF token validation
@@ -15,7 +14,7 @@
 
 import { NextResponse } from "next/server";
 import { apiFetch, ApiError } from "@/lib/api";
-import { setSessionToken, validateCSRFToken } from "@/lib/session";
+import { validateCSRFToken } from "@/lib/session";
 
 export async function POST(request) {
   // ===== CSRF VALIDATION =====
@@ -114,18 +113,7 @@ export async function POST(request) {
       },
     });
 
-    if (result.token) {
-      await setSessionToken(result.token);
-    }
-
-    // Log successful registration (audit trail)
-    console.info('[Auth] Successful registration', {
-      email: sanitizedEmail,
-      ip: request.headers.get('x-forwarded-for') || 'unknown',
-      userAgent: request.headers.get('user-agent'),
-    });
-
-    return NextResponse.json(result);
+    return NextResponse.json({success:true,message:result.message}, {status:201});
   } catch (error) {
     // Log failed registration attempt (audit trail)
     console.warn('[Auth] Failed registration attempt', {

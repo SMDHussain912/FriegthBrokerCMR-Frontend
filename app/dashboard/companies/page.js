@@ -231,7 +231,6 @@ export default function CompaniesPage() {
               <select className="mt-1 w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-2 text-sm" value={newCompany.type} onChange={(e) => setNewCompany((s) => ({ ...s, type: e.target.value }))}>
                 <option value="brokerage">Brokerage</option>
                 <option value="carrier">Carrier</option>
-                <option value="platform">Platform</option>
               </select>
             </label>
             <Button type="submit" disabled={busy}>Create company</Button>

@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // BFF's own contract — status codes, query forwarding, error mapping —
 // without needing a running backend or a real cookie jar.
 const apiFetch = vi.fn();
+const csrf = vi.fn(async () => true);
 const getSessionToken = vi.fn();
 const getActiveCompanyId = vi.fn();
 const isDemoModeEnabled = vi.fn();
@@ -24,6 +25,7 @@ vi.mock("@/lib/session", async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
+    validateCSRFToken: (...args) => csrf(...args),
     getSessionToken: (...args) => getSessionToken(...args),
     getActiveCompanyId: (...args) => getActiveCompanyId(...args),
     isDemoModeEnabled: (...args) => isDemoModeEnabled(...args),
@@ -681,5 +683,34 @@ describe("BFF company, member, invitation, and audit routes", () => {
     const res = await listMembers(request("http://localhost:3000/api/companies/x/members"), { params: Promise.resolve({ companyId }) });
     expect(res.status).toBe(403);
     expect((await res.json()).code).toBe("FORBIDDEN_COMPANY_ROLE");
+  });
+});
+
+it("rejects carrier writes without CSRF before forwarding", async () => {
+  for (const action of [createCarrier, updateCarrier, archiveCarrier, verifyCarrierPolicy]) {
+    csrf.mockResolvedValueOnce(false);
+    const response = await action(new Request("https://example.test/api/carriers"), { params: Promise.resolve({}) });
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("CSRF_INVALID");
+  }
+});
+
+describe("email verification", () => {
+  it("confirms only the supplied token and exposes no credentials", async () => {
+    const { POST } = await import("@/app/api/auth/verify-email/route");
+    apiFetch.mockResolvedValueOnce({ success: true, accessToken: "private" });
+    const res = await POST(request("http://localhost/api/auth/verify-email", {
+      method: "POST", body: JSON.stringify({ token: " test-code ", role: "admin" }),
+    }));
+    expect(apiFetch).toHaveBeenLastCalledWith("/api/auth/email/verify/confirm", {
+      init: { method: "POST", body: JSON.stringify({ token: "test-code" }) },
+    });
+    expect(await res.json()).toEqual({ success: true });
+  });
+
+  it("rejects missing tokens before calling the API", async () => {
+    const { POST } = await import("@/app/api/auth/verify-email/route");
+    const res = await POST(request("http://localhost/api/auth/verify-email", { method: "POST", body: "{}" }));
+    expect(res.status).toBe(400);
   });
 });

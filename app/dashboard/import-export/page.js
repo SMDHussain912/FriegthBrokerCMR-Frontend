@@ -1,20 +1,12 @@
 "use client";
 
+import { bffFetch } from "@/lib/csrf-client";
+
 import { useState } from "react";
 import { Alert, Button, Panel, PanelHeader } from "@/components/ui";
 import { createCrmRecord, createWorkflowLoad } from "@/lib/data";
 
-function parseCsvText(csvText) {
-  const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.trim());
-  return lines.slice(1).map((line) => {
-    const cols = line.split(",").map((c) => c.trim().replace(/^"|"$/g, ""));
-    const obj = {};
-    headers.forEach((h, idx) => { obj[h] = cols[idx] ?? ""; });
-    return obj;
-  });
-}
+import { parseCsvText } from "@/lib/import-csv";
 
 export default function ImportExportPage() {
   const [target, setTarget] = useState("customers");
@@ -36,7 +28,14 @@ export default function ImportExportPage() {
     setError("");
     setNotice("");
     setResults([]);
-    const rows = parseCsvText(csvInput);
+    if (busy) return;
+    let rows;
+    try {
+      rows = parseCsvText(csvInput, target);
+    } catch (err) {
+      setError(err.message);
+      return;
+    }
     if (rows.length === 0) {
       setError("CSV must contain a header row and at least one data row.");
       return;
@@ -55,15 +54,16 @@ export default function ImportExportPage() {
             status: row.status || "active",
           });
         } else if (target === "carriers") {
-          const res = await fetch("/api/carriers", {
+          const res = await bffFetch("/api/carriers", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               legalName: row.legalName || row.name,
               dotNumber: row.dotNumber,
-              mcNumber: row.mcNumber || undefined,
-              authorityStatus: row.authorityStatus || "ACTIVE",
-              safetyRating: row.safetyRating || "SATISFACTORY",
+              mcNumber: row.mcNumber,
+              authorityGrantDate: row.authorityGrantDate,
+              authorityStatus: row.authorityStatus || "PENDING",
+              safetyRating: row.safetyRating || "NONE",
             }),
           });
           const data = await res.json().catch(() => ({}));
@@ -92,7 +92,7 @@ export default function ImportExportPage() {
 
   return (
     <div className="space-y-6">
-      <PanelHeader title="Import & export center" description="Download certified financial CSV extracts or batch-import validated CRM customers, carriers, and loads." />
+      <PanelHeader title="Import & export center" description="Download financial records or import customers, carriers and loads." />
 
       {error ? <Alert tone="error">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
@@ -118,18 +118,18 @@ export default function ImportExportPage() {
       </Panel>
 
       <Panel>
-        <PanelHeader title="Batch CSV importer" description="All rows validate against real backend endpoints — zero synthetic placeholders." />
+        <PanelHeader title="Batch CSV importer" description="Review the rows before importing. Successful saves remain if a later row fails." />
         <form onSubmit={runImport} className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-4">
             <label className="text-xs text-mist-300">
               <span className="mb-1 block text-[10px] uppercase text-mist-500">Target entity</span>
               <select
-                value={target}
+                disabled={busy} value={target}
                 onChange={(e) => {
                   const v = e.target.value;
                   setTarget(v);
                   if (v === "customers") setCsvInput("name,email,type,status\nMidwest Freight Co,ops@midwest.example,shipper,active");
-                  else if (v === "carriers") setCsvInput("legalName,dotNumber,mcNumber,authorityStatus\nSummit Trucking LLC,4411223,MC4411223,ACTIVE");
+                  else if (v === "carriers") setCsvInput("legalName,dotNumber,mcNumber,authorityStatus,authorityGrantDate\nSummit Trucking LLC,4411223,MC4411223,PENDING,2021-04-10");
                   else setCsvInput("shipperName,originCity,originState,destinationCity,destinationState,commodity,equipmentType,declaredCargoValue,customerRate\nMidwest Freight,Chicago,IL,Dallas,TX,Machinery,DRY_VAN,100000,3400");
                 }}
                 className="rounded-lg border border-ink-600 bg-ink-850 px-3 py-2 text-xs text-mist-100"
@@ -141,12 +141,12 @@ export default function ImportExportPage() {
             </label>
             <label className="text-xs text-mist-300">
               <span className="mb-1 block text-[10px] uppercase text-mist-500">Upload CSV file</span>
-              <input type="file" accept=".csv,text/csv" onChange={handleFileUpload} className="text-xs text-mist-300" />
+              <input disabled={busy} type="file" accept=".csv,text/csv" onChange={handleFileUpload} className="text-xs text-mist-300" />
             </label>
           </div>
 
           <textarea
-            rows={6}
+            disabled={busy} rows={6}
             value={csvInput}
             onChange={(e) => setCsvInput(e.target.value)}
             aria-label="CSV payload"
